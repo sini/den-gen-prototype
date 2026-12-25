@@ -6,7 +6,7 @@ EXPERIMENTAL feasibility prototype. This report claims no Phase 3 gate, no parit
 
 ## Provenance
 
-- measured source: commit `72d2ea642d0dfcc2ddd0af8db6b6f4d2854ece4a` (the last commit touching anything but this report)
+- measured source: commit `dc53eb8b4aecc54cf56311b9e6f549fbede2d346` (the last test-relevant commit; report-only commits excluded)
 - gen: `sini/gen be8c308e67ce1aa53d66e512d02ec15a72a234f5`
 - gen-harness (evaluators): `sini/gen-harness edcdbe7f79ac9517d025317f2366126b762ac761`
 - nixpkgs: `NixOS/nixpkgs 64c08a7ca051951c8eae34e3e3cb1e202fe36786`
