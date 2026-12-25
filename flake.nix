@@ -57,8 +57,12 @@
             pkgs.coreutils
             pkgs.gnugrep
           ];
-          # -f: read no startup files, so a system zshenv cannot reset PATH and drop the tools above
-          text = ''exec zsh -f ${./status/generate} "$@"'';
+          # The PATH built here (these tools, then the caller's) travels as DGP_PATH: zsh always reads
+          # /etc/zshenv, and a system zshenv may reset PATH; status/generate restores it first.
+          text = ''
+            export DGP_PATH="$PATH"
+            exec zsh -f ${./status/generate} "$@"
+          '';
         };
       };
 

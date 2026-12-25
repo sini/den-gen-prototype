@@ -13,6 +13,8 @@
 # Exit 0 when every cell, control and arm reads as expected under all three evaluators; 1 when any reads otherwise;
 # 2 when anything could not be measured (a missing evaluator, an unreadable output, an empty cell list).
 setopt no_unset pipe_fail
+# the app wrapper's PATH (its tools, then the caller's), restored in case a system zshenv reset it
+[[ -n ${DGP_PATH:-} ]] && export PATH=$DGP_PATH
 root=$PWD
 for f in flake.nix flake.lock harness/cells.nix harness/score.zsh status/contract.json; do
   [[ -f $root/$f ]] || { print -u2 -r -- "generate: $root/$f missing (run from the repository root)"; exit 2; }
