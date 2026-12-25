@@ -3,7 +3,7 @@
 #
 #   nix eval .#examples.igloo.summary --json
 #
-# Its Den v1 twin (the same aspects declared through Den v1) is harness/v1/o03a-labels.nix; status/generate runs both
+# Its Den-today twin (the same aspects declared through Den as it is today) is harness/v1/o03a-labels.nix; status/generate runs both
 # and compares them (the report's `v1` and `labels` sections).
 { h, corePath ? h.cores.den-core }:
 let

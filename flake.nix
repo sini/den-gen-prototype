@@ -8,7 +8,7 @@
     gen-harness.url = "github:sini/gen-harness/edcdbe7f79ac9517d025317f2366126b762ac761";
     # nixpkgs: the revision Den's v1 ci template locks (its `lib` and `nixos/lib/eval-config.nix` are used).
     nixpkgs.url = "github:NixOS/nixpkgs/64c08a7ca051951c8eae34e3e3cb1e202fe36786";
-    # Den v1 (public), the base of the vendored acceptance fixture (fixtures/).
+    # Den today (public), the base of the vendored acceptance fixture (fixtures/).
     den = {
       url = "github:denful/den/99d9c70be584bb6cbd9a7dddaab04a1ee18f4525";
       flake = false;
@@ -38,7 +38,7 @@
         };
       };
 
-      # The Den v1 source the v1 comparison runs in (status/generate copies it and adds the fixture and the twin).
+      # The Den today source the v1 comparison runs in (status/generate copies it and adds the fixture and the twin).
       lib.denSource = "${inputs.den}";
 
       # The three evaluators the progress report runs every cell under, from the pinned gen-harness.

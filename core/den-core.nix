@@ -37,12 +37,12 @@
 # CROSS-SCOPE CHANNELS 'cand5-qk2' (PROTOTYPE, not gated) = cand5-qk + the
 #   declared channel's collection scope widened from a host to every scope the core has (a host, a membership), read
 #   off orderFor's scope blocks and the occurrence binding (formals.user): a scope's POOL is its own block. A channel
-#   declares, per reading scope kind, the scopes it also reads (`from.<kind>`): the members' blocks (Den v1 pipe.expose),
+#   declares, per reading scope kind, the scopes it also reads (`from.<kind>`): the members' blocks (Den today pipe.expose),
 #   other scopes picked by a predicate over their coordinates, siblings or all (v1 pipe.collect, pipe.collectAll), and
 #   the containing scope's value when the scope contributes nothing (v1's policy-bound-ancestor read). A lateral read
 #   takes the source's BASE (its pool and its members'), never its own lateral reads. A membership's value is
 #   delivered in its own `user`-class evaluation (PART account). No gen member change.
-# CHANNELS 'cand5-qk' (PROTOTYPE, not gated) = cand5-set + Den v1's attribute
+# CHANNELS 'cand5-qk' (PROTOTYPE, not gated) = cand5-set + Den today's attribute
 #   channel (den.attributes / den.quirks) on gen-aspects' declared keySemantics CHANNEL category (gen-aspects README:
 #   "channel -> a raw passthrough ... A channel may supply its own option"), one carrier option per declared channel.
 #   A host's readers take `{ <channel>, ... }:` as a module argument (cnf.moduleArgs); its value is every contribution
@@ -62,7 +62,7 @@
 #   batteries/define-user.nix) as an ordinary aspect (PART account, PART battery). Every member is a scope (a node);
 #   the HM receiver set (A2) is unchanged.
 # USER-ASPECTS battery 'cand4-ua2' (battery gaps) = cand4-ua with the battery's instance carrying a
-#   plain member aspect's own body, so its includes resolve in that member's context (ua/gaps: r2-emupar-auk-floe).
+#   plain member aspect's own body, so its includes resolve in that member's context.
 # USER-ASPECTS battery 'cand4-ua' = cand4 + v1's explicit opt-in
 #   den.batteries.user-aspects as an ordinary aspect the host includes (PART battery); no route, key or sink changed.
 # CONSOLIDATION 'cand4' = f1c (line A: cand3 -> f1i -> f1d -> f1h -> f1p -> f1c)
@@ -87,14 +87,14 @@
 #   the membership keeps its STRUCTURAL identity (node, route name, presentation). Members of one host resolving to one
 #   userName share that destination as in v1: a named aspect's static class module carries v1's module key
 #   `<class>@<aspect>` (wrap-classes.nix:116-133), so the module system delivers it once there; members feed a host in
-#   v1's measured order, descending membership name (r3/hmk-s5). Demand stays at consumption: userName is read only
+#   v1's measured order, descending membership name. Demand stays at consumption: userName is read only
 #   inside the route's import path, on its own host's output; nothing scans the fleet's records.
 # F1 ARM (i), DECLARATION-DEFAULT refinement 'f1d' (round 3; F1 ruled arm (i), owner ruling): Den's
 #   baseline DECLARATION states userName's default, following the record's name (v1 host.nix:167 strOpt ... config.name),
 #   in place of arm (i)'s `userName = mkDefault u` definition; the baseline carries `_file` (ordinary source attribution).
 # F1 ARM (i) (round 3): Den OWNS the mandatory baseline field userName (v1 entities/host.nix:167) in
 #   every user record; userSchema only extends it (default { }). A caller schema that also declares userName composes
-#   (gen-merge merges equal declarations: r3/dupdecl-probe.nix). Arm (ii) = cand3 itself (the default-schema fix).
+#   (gen-merge merges equal declarations). Arm (ii) = cand3 itself (the default-schema fix).
 # DEN V2 CORE CANDIDATE round 3 'cand3' = cand2-f1 + i1 i2 i3 i4 i5 i7 i8:
 #   - i1: den.policies instantiate requests: gen-rules rule door + one gen-program body; outputs = #921 keptAt
 #         [CONTRACT: Den #921 merged 32f3a2fa; closure-in-target rides the door's unwalked output leaf: OPEN]
@@ -107,25 +107,25 @@
 # F1 FIX (round 2 addendum): the default userSchema declares userName, the one field userRecord defines
 #   (v1 declares it Den-side: nix/lib/entities/host.nix:167, strOpt "user account name" config.name).
 # DEN V2 CORE CANDIDATE (round 2) arm 'cand2': arm A + sid, o921, c8i, pub, pubm, ru, a2.
-#   base: C3 arm A (home + home-scoped user, host-membership user kind) [OWNER-APPROVED DIRECTION (2026-12-22 14:18 PT; direction only, NOT Phase 3 clearance)]
-#   - sid: Den-owned STRUCTURAL identity coordinate, no field-equality refusal [OWNER-APPROVED DIRECTION (2026-12-22 14:18 PT; direction only, NOT Phase 3 clearance)]
-#   - o921: outputs = Den PR #921 (2883a77a) disambiguate [CONTRACT: equals Den v1's final fix; supersedes refuseMixed]
-#   - c8i: C8 arm (a): always-on pre-order, own class on an INTERNAL key [OWNER-APPROVED DIRECTION (2026-12-22 14:18 PT; direction only, NOT Phase 3 clearance)]
+#   base: C3 arm A (home + home-scoped user, host-membership user kind) [approved direction; not a Phase 3 clearance]
+#   - sid: Den-owned STRUCTURAL identity coordinate, no field-equality refusal [approved direction; not a Phase 3 clearance]
+#   - o921: outputs = Den PR #921 (2883a77a) disambiguate [CONTRACT: equals Den today's final fix; supersedes refuseMixed]
+#   - c8i: C8 arm (a): always-on pre-order, own class on an INTERNAL key [approved direction; not a Phase 3 clearance]
 #   - pub: public spelling layer (registry name; name@system within a kind) [kept per ruling]
 #   - pubm: membership public spelling <host>/<user> [this run's choice; OPEN, not owner-ruled]
 #   - ru: classesDecl recursiveUpdate [BUG FIX]
-#   - a2: shared-role HM routing a2: receiver nodes only for HM-receiving members [OWNER-APPROVED DIRECTION (2026-12-22 14:18 PT; direction only, NOT Phase 3 clearance)]
-# C3 ARM A of identity-arms/den-core-arm-ii.nix: STANDALONE-HOME home model (home + home-scoped user) + a host-membership user kind (PART membership).
+#   - a2: shared-role HM routing a2: receiver nodes only for HM-receiving members [approved direction; not a Phase 3 clearance]
+# C3 ARM A of identity arm (ii): STANDALONE-HOME home model (home + home-scoped user) + a host-membership user kind (PART membership).
 # IDENTITY ARM (ii) of den-core.nix. DEN v2 NATIVE CORE, CONSOLIDATED (2026-12-22). One core, no new behaviour, merged from:
-#  - sys-collision v2/den-core-refuse.nix (a5365d93): the CUSTOM-CLASS section 10 formals core (hosts AND homes, several
+#  - the refusing core: the CUSTOM-CLASS section 10 formals core (hosts AND homes, several
 #    systems, forwardTo/parentArg, H/S/F) with output keying that REFUSES v1's mixed-group merge (refuseMixed);
 #  - STANDALONE-HOME sections 1a-1c: `denMod` (v1 wrap-classes.nix:80-94, the parity arm, kept exactly) applied at
 #    v1's position (a top-level class value with no Den formal), and v1's default home instantiate (real
 #    home-manager homeManagerConfiguration, `nodes` not crossing: the callback gets { pkgs; modules } only);
-#  - ORDER (c3 den-side-order.nix 0a705e0e) as carried by order-fullhost/order.nix (95bb2ed9: a parametric root
+#  - ORDER (the Den-side order walk, as carried by the full-host order arm: a parametric root
 #    resolves through the relation): exported as `order`, generic over (node, class), for a composition root that
 #    keys a node's own class apart and forwards it back in pre-order. Not wired into this entity pipeline.
-# Public shape: the den-core-refuse function, plus one optional argument `hmLib` (absent = the old throwing default),
+# Public shape: the refusing core's function, plus one optional argument `hmLib` (absent = the old throwing default),
 # returning { outputs realized check } plus the generic fragments { denMod order hmInstantiate }.
 # Counted after nixfmt 1.5.0 by part (PART markers), same filter as CUSTOM-CLASS section 5.
 {
@@ -214,7 +214,7 @@ let
   # PART boundary
   # v1 wrap-classes.nix:80-94 (unwrapped arm): a top-level class value with no Den formal advertises only its
   # non-defaulted formals, so an unprovided defaulted formal takes its default. `config = true` keeps it a module
-  # function of cnf.moduleArgs (gen-aspects types.nix:347). Den v1's quirk (pkgs shadowing) is kept: the parity arm.
+  # function of cnf.moduleArgs (gen-aspects types.nix:347). Den today's quirk (pkgs shadowing) is kept: the parity arm.
   denMod = denModFor D;
   denModFor = d: m: if lib.isFunction m && !(builtins.any (k: builtins.elem k d) (builtins.attrNames (lib.functionArgs m)))
     then lib.setFunctionArgs (a: m a) (lib.filterAttrs advertised (lib.functionArgs m) // { config = true; }) else m;
@@ -463,9 +463,9 @@ let
   ord = orderFor { inherit A Dl graph cnf cfg instances facts; taken = classNames; };
   ownRoutes = builtins.concatMap (e: map (route: { into = { class = entities.${e}.class; node = e; }; inherit route; })
     (ord.orderedRoutes projected e entities.${e}.class (membersOf e))) ents;
-  # Den v1's class-list order (ORDER.md arm A): the node's own class keyed to a terminal-less `<class>Own`, then
+  # Den today's class-list order (ORDER.md arm A): the node's own class keyed to a terminal-less `<class>Own`, then
   # forwarded back one occurrence at a time in gen-graph expandPreorder's first-occurrence pre-order from the node's
-  # root aspect. Generic over (node, class); a parametric root resolves to its instance(s) at the node (order-fullhost).
+  # root aspect. Generic over (node, class); a parametric root resolves to its instance(s) at the node.
   orderFor =
     { A, Dl, graph, cnf, cfg, instances, taken ? [ ], facts ? A.graphFacts cnf cfg.aspects }:
     let
@@ -762,7 +762,7 @@ let
   # is one of them
   kindFits = f: t: let req = reqOf f; ctx = ctxAt t; in builtins.all (a: ctx ? ${a}) req && builtins.elem (kindOf t) req;
   # qk3b: an entry may be guarded by the READER, as a v1 pipe policy's body is a function of its firing scope
-  # (`lib.optionals (guard host) [ … ]`, e.g. pipes.nix:349-355, xmsg.nix:226-232): a function entry is applied to the
+  # (`lib.optionals (guard host) [ … ]`): a function entry is applied to the
   # reader's coordinates and gives an entry or null (it does not fire there)
   fromOf = c: s: builtins.filter (r: r != null) (map (r0: let r = if lib.isFunction r0 then r0 (ctxAt s) else r0; in
     if builtins.isString r then { ${r} = true; } else r) ((channelsDecl.${c}.from or { }).${kindOf s} or [ ]));

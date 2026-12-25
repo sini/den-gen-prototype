@@ -1,6 +1,6 @@
-# The Den v1 twin of harness/labels/o03a.nix: the same aspects and host, declared through Den v1, read from a real
-# nixosSystem. Which definition label does Den v1 put on each path's class module? `conflict` selects the
-# disagreeing pair. Run inside a Den v1 tree (status/generate places it under templates/ci/modules/).
+# The Den-today twin of harness/labels/o03a.nix: the same aspects and host, declared through Den today, read from a real
+# nixosSystem. Which definition label does Den today put on each path's class module? `conflict` selects the
+# disagreeing pair. Run inside a copy of Den (status/generate places it under templates/ci/modules/).
 { denTest, lib, ... }:
 let
   mk =

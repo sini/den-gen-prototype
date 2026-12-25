@@ -192,7 +192,7 @@ done
 t=o03a-den-core-none
 [[ -s $LD/$t.rc ]] && emit labels "$t" info READ "rc=$(< $LD/$t.rc) $( [[ -s $LD/$t.json ]] && J -c '.labels' $LD/$t.json 2>/dev/null)" || emit labels "$t" info NOMEASURE "no rc"
 
-# ---- v1 (Den v1 at the flake's `den` pin: the vendored acceptance fixture, and the twin of the O03a cells) ----
+# ---- v1 (Den today, at the flake's `den` pin: the vendored acceptance fixture, and the twin of the O03a cells) ----
 VD=$D/v1
 if [[ -s $VD/UNEVALUABLE ]]; then
   emit v1 den-v1-test-flake excluded NOT-EVALUABLE "$(< $VD/UNEVALUABLE)"
@@ -205,7 +205,7 @@ for f in $VD/fixture-*.rc(N); do
   case $r in 0) emit v1 "$t" cell PASS "";; 1) emit v1 "$t" cell FAIL "$(J -c '.expr' $VD/$t.json | cut -c1-200)";; *) emit v1 "$t" cell NOMEASURE "jq rc=$r";; esac
 done
 (( nfix > 0 )) || emit v1 fixture cell NOMEASURE "no fixture cell outputs"
-# the labels-k4 variant reads as Den v1 on the O03a fixture: labels and values (none), and each producer label of p1, p2
+# the labels-k4 variant reads as Den today on the O03a fixture: labels and values (none), and each producer label of p1, p2
 t=twin-none; k=$LD/o03a-labels-k4-none.json
 if [[ -s $VD/$t.rc && $(< $VD/$t.rc) == 0 && -s $VD/$t.json && -s $k ]]; then
   J -e -n --slurpfile v $VD/$t.json --slurpfile c $k '$v[0] as $V | $c[0] as $C | {domain: $V.domain, hostName: $V.hostName, timeZone: $V.timeZone} == $C.labels and $V.values == $C.values' > /dev/null 2>&1; r=$?

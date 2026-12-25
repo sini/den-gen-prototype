@@ -63,9 +63,9 @@ revision the flake pins.
 
 ## Approved compatibility rulings, by content
 
-- **Den v1 is a rebuttable presumption.** Den v1's observable behaviour is the default for Den v2's delivered value.
+- **Den today is a rebuttable presumption.** Den today's observable behaviour is the default for Den v2's delivered value.
   A divergence is classified on evidence, and a divergence classified as a v1 defect must pass a gate.
-- **The v1 contract is kept, with one removal.** Den v2 preserves Den v1's observable contract, except for the
+- **The v1 contract is kept, with one removal.** Den v2 preserves Den today's observable contract, except for the
   approved removal of `meta.handleWith`. nix-effects is removed entirely.
 - **Positional authority belongs to the substrate; priority belongs to the module system.** Ordering by position
   is the substrate's. `mkDefault`, `mkForce` and the rest of the priority algebra are the module system's, resolved
@@ -85,7 +85,7 @@ revision the flake pins.
   machinery (gen-program) is used only where a conflict or an unknown earns its cost.
 - **The engine constrains nothing in production.** Depth figures are benchmark acceptance bounds, not runtime
   limits.
-- **Entry and release are separate gates.** A release requires parity with nixpkgs. Den v1 parity is open, and this
+- **Entry and release are separate gates.** A release requires parity with nixpkgs. Parity with Den today is open, and this
   prototype claims neither gate.
 
 ## Designed, not implemented in this prototype
@@ -106,7 +106,7 @@ revision the flake pins.
 makes. The README lists what is and is not shown. Open design items:
 
 - **Label spelling.** `core/den-core.nix` labels a definition `den:<class>@<path>`. The separate variant
-  `core/variants/labels-k4.nix` labels it as Den v1 does (`<class>@<path>`), and the v1 comparison cells check that
-  variant against Den v1. The two cores are not merged. Which spelling the kernel adopts is an open decision.
+  `core/variants/labels-k4.nix` labels it as Den today does (`<class>@<path>`), and the Den-today comparison cells check that
+  variant against Den today. The two cores are not merged. Which spelling the kernel adopts is an open decision.
 - **Functor-of-functor values.** In `core/den-core.nix`, a functor whose value is itself a functor passes through
   silently at the seven `isFunction` sites other than the class key.
