@@ -1,0 +1,455 @@
+{
+  "contract": "Den v2 contract (Den v1's delivered surface, as contract rows)",
+  "version": "v1.1",
+  "transcribed": "2026-12-25",
+  "statuses": [
+    "GEN GAP",
+    "UNRESOLVED",
+    "PROOF OWED",
+    "DECIDED",
+    "COMPONENT-ONLY",
+    "AWKWARD",
+    "PROVEN"
+  ],
+  "note": "status and scope are transcribed from the contract-completeness matrix v1.1 as data; they are not measurements made in this repository. witness names the cell groups in this repository that bear on a row.",
+  "rows": [
+    {
+      "id": "B01",
+      "contract": "flake/lib/namespace/nixModule/flakeOutputs; flakeModule(s) default/dendritic/denTest/strict; non-flake default.nix",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "B02",
+      "contract": "exported templates and root outputs",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "B03",
+      "contract": "explicit inputs vs pinned fallback; warm fetch; read-only",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "E01a",
+      "contract": "system-keyed hosts, class, instantiate, intoAttr, NixOS output",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "E01b",
+      "contract": "flat host forms, `external` class, wrong-class and output collision controls",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "E02a",
+      "contract": "global den.users + per-host overrides; typed fields checked when instantiated",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "E02b",
+      "contract": "placement predicates, groups/non-members, an untouched host beside a bad user",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "E03a",
+      "contract": "embedded HM, standalone home with registry binding, hostless",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "E03b",
+      "contract": "E03's owed witnesses: the negative ambiguous/missing home-user binding refusals; a custom-kind home; a real-configuration consumer",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "E04a",
+      "contract": "base host/user/home kinds, defaults, mixins",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "E04b",
+      "contract": "custom kinds, `parent`, `isolated`, `inherits`, collision policy",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "E04c1",
+      "contract": "nested repeated kinds, owner shapes: domain-in-domain (`domain-to-subdomains`) and the isolated guest that rebinds `host`",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "E04c2",
+      "contract": "the guest's users, and a non-isolated guest's fan-out",
+      "status": "AWKWARD",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "E04c3",
+      "contract": "cross-branch binding: a guest that also binds `environment` to another branch's entity",
+      "status": "GEN GAP",
+      "scope": null
+    },
+    {
+      "id": "E04d",
+      "contract": "open vs strict schema (peer: keep open default, strict opt-in)",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "E05a",
+      "contract": "Gen-typed and nixpkgs-typed attributes (#902)",
+      "status": "PROVEN",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "E05b",
+      "contract": "the schema-field half: `den.schema.<kind>.options.<f>` typed with a Gen type",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "E06",
+      "contract": "kind/schema includes and excludes; per-instance; scalar refs refuse",
+      "status": "UNRESOLVED",
+      "scope": null
+    },
+    {
+      "id": "A01",
+      "contract": "den.aspects/default/ful, discovery, host-qualified lookup, namespaces",
+      "status": "UNRESOLVED",
+      "scope": null
+    },
+    {
+      "id": "A02a",
+      "contract": "top-level static/parametric aspects, includes, functions, defaulted formals",
+      "status": "AWKWARD",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "A02b",
+      "contract": "nested aspect whose class module is a function of `host`; one aspect defined twice with a Den closure",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "A02c",
+      "contract": "class value inside a parametric aspect's output",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "A02d",
+      "contract": "non-class aspect keys (`den.reservedKeys`, `settings`)",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "A03",
+      "contract": "context scoping, specialArgs, partial application, collision strategies",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "A04a",
+      "contract": "include identity, dedup, repeated raw values, named siblings, order",
+      "status": "AWKWARD",
+      "scope": "SCRATCH",
+      "witness": [
+        "keying"
+      ]
+    },
+    {
+      "id": "A04b",
+      "contract": "exclude reaches only the proper subtree",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "A05a",
+      "contract": "to-hosts, mutual-provider, user-aspects battery",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "A05b",
+      "contract": "`provides.to-users`, `provides.<host>/<user>`",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "A05c",
+      "contract": "multi-member host: a member's plain include binds to that member only",
+      "status": "GEN GAP",
+      "scope": null
+    },
+    {
+      "id": "A06",
+      "contract": "hasAspect: own-class realization (Nov 24), reach and registry views kept distinct; #905; #906 known-defect lane",
+      "status": "GEN GAP",
+      "scope": null
+    },
+    {
+      "id": "P01a",
+      "contract": "`policy.instantiate`, `resolve.to`, keep-last layering \u2014 system-scope firing only (gate C4)",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "P01b1",
+      "contract": "registration vs activation, for/when/strict, an excluded policy never fires",
+      "status": "PROVEN",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "P01b2",
+      "contract": "nested fire-once and nested activation",
+      "status": "AWKWARD",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "P01c1",
+      "contract": "entity- and custom-kind-scoped policy dispatch (host, user, cluster, environment, fleet), activation by reach through includes, den.default and den.schema.<kind>.includes, ancestor at-most-once, resolve enrichment rounds",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "P01c2",
+      "contract": "a policy element listed in `includes` INSIDE a fired or parametric body fires (v1 32f3a2fa fires it)",
+      "status": "GEN GAP",
+      "scope": null
+    },
+    {
+      "id": "P02a",
+      "contract": "include, include.at, include.atClass, provide/deliver (module source)",
+      "status": "PROVEN",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "P02b",
+      "contract": "the exclude effect",
+      "status": "UNRESOLVED",
+      "scope": null
+    },
+    {
+      "id": "P02c",
+      "contract": "route/deliver with a guard or `adaptArgs`",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "P02d",
+      "contract": "spawn",
+      "status": "UNRESOLVED",
+      "scope": null
+    },
+    {
+      "id": "P03a",
+      "contract": "`admits` default/allow/deny",
+      "status": "PROVEN",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "P03b",
+      "contract": "enforcement strict/per-policy/lenient, stricter inherited wins",
+      "status": "PROVEN",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "P04a",
+      "contract": "custom class + custom instantiate + custom spec content",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "P04b",
+      "contract": "dynamic forward, guarded, dotted destination, nested owner config",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "T01a",
+      "contract": "den.attributes / den.quirks: declarations, scope, order, empty, provenance",
+      "status": "AWKWARD",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "T01b",
+      "contract": "T01's owed witnesses: custom-kind scopes (environment, cluster, domain); the overlapping class-and-attribute rejection and a Gen-typed channel; a real-configuration consumer",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "T02",
+      "contract": "local stages from/filter/transform/fold/append/for",
+      "status": "PROVEN",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "T03a",
+      "contract": "collect, collectAll, broadcast, expose",
+      "status": "AWKWARD",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "T03b",
+      "contract": "`as`, `withProvenance`, mixed stage order",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "T03c",
+      "contract": "`to`: targeted values reach only the listed aspects",
+      "status": "AWKWARD",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "T04a",
+      "contract": "typed producer and target defaults and rejections (#903)",
+      "status": "PROVEN",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "T04b",
+      "contract": "typed `pipe.as` for `config`-reading values (#903, the four deferred cells)",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "T05a",
+      "contract": "own-host checks; foreign unread isolated; foreign read fails; whole-throw (#908)",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "T05b",
+      "contract": "T05's owed witnesses: a census of real eager-check reliance with migration text; a demanded foreign invalid value refusing by name at the reader; a typed value at a custom-kind scope",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "O01a",
+      "contract": "NixOS, homeConfigurations, custom instantiate, intoAttr, collisions",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "O01b",
+      "contract": "Darwin output and activation",
+      "status": "COMPONENT-ONLY",
+      "scope": null
+    },
+    {
+      "id": "O01c",
+      "contract": "mainModule direct clients, `intoAttr = [ ]`",
+      "status": "UNRESOLVED",
+      "scope": null
+    },
+    {
+      "id": "O02a",
+      "contract": "`den.systems`: `listOf str`, defaults to host/home system keys (empty bucket included), else `flakeExposed`; drives the flake-system fan-out",
+      "status": "PROVEN",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "O02b",
+      "contract": "per-system outputs: packages, apps, checks, devShells, legacyPackages; same name on two systems",
+      "status": "PROVEN",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "O02c",
+      "contract": "flake-parts (`systems = den.systems`, perSystem) and nixpkgs channels (use-global-pkgs, multi-channel)",
+      "status": "UNRESOLVED",
+      "scope": null
+    },
+    {
+      "id": "O03a",
+      "contract": "define-user, os-user account route, user-aspects, mutual-provider",
+      "status": "AWKWARD",
+      "scope": "SCRATCH",
+      "witness": [
+        "labels"
+      ]
+    },
+    {
+      "id": "O03b",
+      "contract": "host-aspects, hjem, maid, WSL, unfree, hostname, user-shell, autologin, import-tree, flake-scope, inputs/self",
+      "status": "UNRESOLVED",
+      "scope": null
+    },
+    {
+      "id": "X01",
+      "contract": "public helpers (angle brackets, aspects.resolve*, resolveEntity, cond, nh, policyInspect)",
+      "status": "UNRESOLVED",
+      "scope": null
+    },
+    {
+      "id": "X02a",
+      "contract": "meta.handleWith as an API, raw handler records, den.lib.fx, explicit fx input",
+      "status": "DECIDED",
+      "scope": null
+    },
+    {
+      "id": "X02b1",
+      "contract": "constraint outcomes as witnessed: exclude reached by two roles; deep substitute; exclude + exclude + substitute in one registrar; a host-root exclude; exact nested provider identity; a plain host constraint stays out of the users' walks; exclude laziness",
+      "status": "PROVEN",
+      "scope": "SCRATCH, off-core"
+    },
+    {
+      "id": "X02b2",
+      "contract": "S6: what a filter predicate receives (the shipped predicate reads `meta.aspect-chain`)",
+      "status": "UNRESOLVED",
+      "scope": null
+    },
+    {
+      "id": "X02b4",
+      "contract": "the `{ class, aspect-chain }:` include-function argument (v1 gives the flake-kind pipeline root; the prototype gives the projected node)",
+      "status": "COMPONENT-ONLY",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "X02b3",
+      "contract": "constraint ORDER",
+      "status": "PROOF OWED",
+      "scope": null
+    },
+    {
+      "id": "X03",
+      "contract": "capture, captureFleet, resolveWithPaths/State, diagram consumers, provenance",
+      "status": "UNRESOLVED",
+      "scope": null
+    },
+    {
+      "id": "M01",
+      "contract": "transition obligations (user-host default until 2027-01-01, aliases, stage-removal diagnostics)",
+      "status": "UNRESOLVED",
+      "scope": null
+    },
+    {
+      "id": "L01a",
+      "contract": "valid neighbours unforced; user-record demand scope-local",
+      "status": "PROVEN",
+      "scope": "SCRATCH"
+    },
+    {
+      "id": "L01b",
+      "contract": "an unread facet or channel throw stays unread",
+      "status": "PROVEN",
+      "scope": "INTEGRATED, Gen-owned, off-core"
+    },
+    {
+      "id": "L01c",
+      "contract": "`project(...).aspects` does not misread a name-carrying declared channel/facet value as a node, and does not force declared values",
+      "status": "PROVEN",
+      "scope": "INTEGRATED, Gen-owned, off-core"
+    }
+  ]
+}

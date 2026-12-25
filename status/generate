@@ -1,0 +1,166 @@
+# status/generate: run every cell of this repository under the three pinned evaluators, score them, and write
+# status/PROGRESS.md from the results and status/contract.json. Run from the repository root:
+#
+#   nix run .#progress
+#
+# Environment (all optional):
+#   DGP_EVALUATORS  a directory holding nix/ lix/ determinate/, each with bin/nix and nix.conf (default: this flake's
+#                   `evaluators` package, built with the `nix` on PATH)
+#   DGP_WORK        where the raw outputs go (default: a fresh temporary directory; it is kept and printed)
+#   DGP_OUT         the report path (default: status/PROGRESS.md)
+#
+# The report holds no timestamp and no temporary path: the same commit, inputs and evaluators give the same bytes.
+# Exit 0 when every cell, control and arm reads as expected under all three evaluators; 1 when any reads otherwise;
+# 2 when anything could not be measured (a missing evaluator, an unreadable output, an empty cell list).
+setopt no_unset pipe_fail
+root=$PWD
+for f in flake.nix flake.lock harness/cells.nix harness/score.zsh status/contract.json; do
+  [[ -f $root/$f ]] || { print -u2 -r -- "generate: $root/$f missing (run from the repository root)"; exit 2; }
+done
+git -C $root rev-parse --git-dir > /dev/null 2>&1 || { print -u2 -r -- "generate: $root is not a git checkout"; exit 2; }
+commit=$(git -C $root rev-parse HEAD) || { print -u2 -r -- "generate: no commit"; exit 2; }
+dirty=$(git -C $root status --porcelain --untracked-files=no -- . ':!status/PROGRESS.md' | wc -l | tr -d ' ')
+out=${DGP_OUT:-$root/status/PROGRESS.md}
+
+EV=${DGP_EVALUATORS:-}
+if [[ -z $EV ]]; then
+  EV=$(nix build --no-link --print-out-paths "$root#evaluators") || { print -u2 -r -- "generate: could not build .#evaluators"; exit 2; }
+fi
+fams=(nix lix determinate)
+for ev in $fams; do
+  [[ -x $EV/$ev/bin/nix && -r $EV/$ev/nix.conf ]] || { print -u2 -r -- "generate: evaluator $ev missing under $EV"; exit 2; }
+done
+work=${DGP_WORK:-$(mktemp -d)}
+mkdir -p $work || exit 2
+print -u2 -r -- "generate: outputs in $work"
+
+conf() { print -r -- "$(< $EV/$1/nix.conf)"$'\neval-cache = false' }
+neval() { # family out err -- nix args...
+  local fam=$1 o=$2 e=$3; shift 3
+  env -u NIX_PATH NIX_CONFIG="$(conf $fam)" $EV/$fam/bin/nix "$@" > $o 2> $e
+}
+
+typeset -A vers scorerc
+for ev in $fams; do
+  vers[$ev]=$(env -u NIX_PATH NIX_CONFIG="$(conf $ev)" $EV/$ev/bin/nix --version 2>/dev/null | head -1)
+  [[ -n ${vers[$ev]} ]] || { print -u2 -r -- "generate: $ev --version failed"; exit 2; }
+  O=$work/$ev
+  mkdir -p $O
+  if ! neval $ev $O/tags.json $O/tags.err eval --json "$root#cells" --apply 'c: builtins.mapAttrs (_: builtins.attrNames) c'; then
+    print -u2 -r -- "generate: $ev could not list the cells:"; tail -5 $O/tags.err >&2; exit 2
+  fi
+  n=$(jq '[.[] | length] | add // 0' $O/tags.json) || { print -u2 -r -- "generate: unreadable cell list"; exit 2; }
+  (( n > 0 )) || { print -u2 -r -- "generate: $ev lists 0 cells"; exit 2; }
+  print -u2 -r -- "generate: $ev ${vers[$ev]}: $n evaluations"
+  for g in $(jq -r 'keys[]' $O/tags.json); do
+    mkdir -p $O/$g
+    for t in $(jq -r --arg g $g '.[$g][]' $O/tags.json); do
+      neval $ev $O/$g/$t.json $O/$g/$t.err eval --json "$root#cells.$g.\"$t\"" && rc=0 || rc=$?
+      print -r -- $rc > $O/$g/$t.rc
+    done
+  done
+  zsh $root/harness/score.zsh $O > $O/score.tsv && scorerc[$ev]=0 || scorerc[$ev]=$?
+  print -u2 -r -- "generate: $ev score rc=${scorerc[$ev]} ($(wc -l < $O/score.tsv | tr -d ' ') readings)"
+done
+
+# ---- render ----
+lockrev() { jq -r --arg n $1 '.nodes[.nodes[.root].inputs[$n]].locked | "\(.owner)/\(.repo) \(.rev)"' $root/flake.lock }
+genmembers() {
+  jq -r '.nodes as $N | ($N[.root].inputs.gen) as $g | $N[$g].inputs | to_entries[] | select(.value|type=="string") | "\(.key) \($N[.value].locked.rev)"' $root/flake.lock | sort
+}
+verdict() { # group name -> "<nix>/<lix>/<det>"
+  local g=$1 n=$2 v=() x
+  for ev in $fams; do
+    x=$(awk -F'\t' -v g=$g -v n=$n '$1==g && $2==n {print $4; exit}' $work/$ev/score.tsv)
+    v+=( ${x:-ABSENT} )
+  done
+  print -r -- ${(j:/:)v}
+}
+# a group is green when every evaluator's scorer read every one of its readings as expected
+typeset -A ggreen
+for g in keying sites labels; do
+  ok=1
+  for ev in $fams; do
+    awk -F'\t' -v g=$g '$1==g {n++; if (!(($3=="arm" && $4=="RED") || (($3=="cell" || $3=="control") && $4=="PASS") || ($3=="info" && $4=="READ"))) bad=1} END{exit (bad || n==0)}' $work/$ev/score.tsv || ok=0
+  done
+  ggreen[$g]=$ok
+done
+typeset -i total=0 proven=0 notrep=0 backedother=0
+rows=$work/rows.md
+jq -r '.rows[] | [.id, .contract, .status, (.scope // "-"), ((.witness // []) | join(","))] | @tsv' $root/status/contract.json > $work/rows.tsv || { print -u2 -r -- "generate: unreadable contract.json"; exit 2; }
+: > $rows
+while IFS=$'\t' read -r id ct st sc wt; do
+  (( total++ ))
+  if [[ -z $wt ]]; then
+    here="not reproduced in this repo"; (( notrep++ ))
+  else
+    allg=1; for w in ${(s:,:)wt}; do [[ ${ggreen[$w]:-0} == 1 ]] || allg=0; done
+    if (( allg )) && [[ $st == PROVEN ]]; then here="PROVEN here ($wt)"; (( proven++ ))
+    elif (( allg )); then here="cells here read as expected x3 ($wt); status unchanged, not reproduced as PROVEN"; (( backedother++ ))
+    else here="cells here NOT as expected ($wt); not reproduced in this repo"; (( notrep++ )); fi
+  fi
+  print -r -- "| $id | ${ct//|/\\|} | $st | $sc | $here |" >> $rows
+done < $work/rows.tsv
+(( total > 0 )) || { print -u2 -r -- "generate: contract.json has no rows"; exit 2; }
+{
+  print -r -- "# Progress report"
+  print -r -- ""
+  print -r -- "Generated by \`nix run .#progress\` (status/generate) from this repository's own cells. Do not edit by hand."
+  print -r -- ""
+  print -r -- "EXPERIMENTAL feasibility prototype. This report claims no Phase 3 gate, no parity with Den v1 and no release."
+  print -r -- ""
+  print -r -- "## Provenance"
+  print -r -- ""
+  print -r -- "- commit: \`$commit\`$( (( dirty > 0 )) && print -r -- " plus $dirty uncommitted tracked change(s)")"
+  print -r -- "- gen: \`$(lockrev gen)\`"
+  print -r -- "- gen-harness (evaluators): \`$(lockrev gen-harness)\`"
+  print -r -- "- nixpkgs: \`$(lockrev nixpkgs)\`"
+  print -r -- "- den (v1, fixture base): \`$(lockrev den)\`"
+  for ev in $fams; do print -r -- "- evaluator $ev: \`${vers[$ev]}\`"; done
+  print -r -- ""
+  print -r -- "Gen members, through the gen input's own lock:"
+  print -r -- ""
+  genmembers | while read -r k r; do print -r -- "- $k \`$r\`"; done
+  print -r -- ""
+  print -r -- "## Cells"
+  print -r -- ""
+  print -r -- "Each reading shows nix/lix/determinate. A cell or control should read PASS; a seeded mutant (arm) should read"
+  print -r -- "RED, which means the cell catches it. info rows are recorded, not judged."
+  print -r -- ""
+  for ev in $fams; do print -r -- "- $ev scorer exit: ${scorerc[$ev]} ($(wc -l < $work/$ev/score.tsv | tr -d ' ') readings)"; done
+  print -r -- ""
+  for g in keying sites labels; do
+    print -r -- "### $g ($([[ ${ggreen[$g]} == 1 ]] && print -r -- "all as expected" || print -r -- "NOT all as expected"))"
+    print -r -- ""
+    print -r -- "| reading | role | nix/lix/determinate |"
+    print -r -- "|---|---|---|"
+    awk -F'\t' -v g=$g '$1==g {print $2"\t"$3}' $work/nix/score.tsv | while IFS=$'\t' read -r n role; do
+      print -r -- "| \`$n\` | $role | $(verdict $g $n) |"
+    done
+    print -r -- ""
+  done
+  print -r -- "## Contract status"
+  print -r -- ""
+  print -r -- "The status and scope columns are transcribed data (status/contract.json), not measurements made here. The last"
+  print -r -- "column is this repository's own reading: a row reads PROVEN here only when its status is PROVEN and every cell"
+  print -r -- "group backing it in this repository reads as expected under all three evaluators."
+  print -r -- ""
+  print -r -- "| id | contract | status | scope | here |"
+  print -r -- "|---|---|---|---|---|"
+  cat $rows
+  print -r -- ""
+  print -r -- "## Counts"
+  print -r -- ""
+  print -r -- "- rows: $total"
+  for s in PROVEN AWKWARD COMPONENT-ONLY DECIDED "PROOF OWED" UNRESOLVED "GEN GAP"; do
+    print -r -- "- status $s: $(jq --arg s $s '[.rows[] | select(.status == $s)] | length' $root/status/contract.json)"
+  done
+  print -r -- "- PROVEN here: $proven"
+  print -r -- "- backed by cells here, status not PROVEN: $backedother"
+  print -r -- "- not reproduced in this repo: $notrep"
+} > $out.tmp || { print -u2 -r -- "generate: render failed"; exit 2; }
+mv $out.tmp $out || exit 2
+print -u2 -r -- "generate: wrote $out"
+for ev in $fams; do [[ ${scorerc[$ev]} == 2 ]] && exit 2; done
+for ev in $fams; do [[ ${scorerc[$ev]} == 0 ]] || exit 1; done
+exit 0
