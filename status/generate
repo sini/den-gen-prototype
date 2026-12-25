@@ -75,7 +75,16 @@ for ev in $fams; do
   done
   mkdir -p $O/v1
   for suite in den-v2-acceptance zz-o03a-labels; do
-    v1eval $ev $O/v1/$suite.names.json $O/v1/$suite.names.err $suite 'builtins.attrNames' || { print -u2 -r -- "generate: $ev could not list Den v1 suite $suite"; tail -5 $O/v1/$suite.names.err >&2; exit 2; }
+    if ! v1eval $ev $O/v1/$suite.names.json $O/v1/$suite.names.err $suite 'builtins.attrNames'; then
+      # Den v1's own test flake holds a relative `path:./provider` input that some evaluators refuse before any
+      # override applies; that refusal is recorded as the reading for this evaluator, never as a pass
+      if grep -q 'contains mutable lock' $O/v1/$suite.names.err; then
+        grep -o 'error: lock file contains mutable lock.*' $O/v1/$suite.names.err | head -1 > $O/v1/UNEVALUABLE
+        print -u2 -r -- "generate: $ev refuses Den v1's test flake: $(< $O/v1/UNEVALUABLE)"
+        break
+      fi
+      print -u2 -r -- "generate: $ev could not list Den v1 suite $suite"; tail -5 $O/v1/$suite.names.err >&2; exit 2
+    fi
     for t in $(jq -r '.[]' $O/v1/$suite.names.json); do
       if [[ $suite == den-v2-acceptance ]]; then tag=fixture-$t; ap='c: { inherit (c) expr expected; }'; else tag=twin-$t; ap='c: c.expr'; fi
       v1eval $ev $O/v1/$tag.json $O/v1/$tag.err "$suite.$t" "$ap" && rc=0 || rc=$?
@@ -117,6 +126,7 @@ verdict() { # group name -> "<nix>/<lix>/<det>"
   local g=$1 n=$2 v=() x
   for ev in $fams; do
     x=$(awk -F'\t' -v g=$g -v n=$n '$1==g && $2==n {print $4; exit}' $work/$ev/score.tsv)
+    if [[ -z $x ]] && awk -F'\t' -v g=$g '$1==g && $3=="excluded" {f=1} END{exit !f}' $work/$ev/score.tsv; then x=n/a; fi
     v+=( ${x:-ABSENT} )
   done
   print -r -- ${(j:/:)v}
@@ -126,7 +136,7 @@ typeset -A ggreen
 for g in keying sites labels v1 gen; do
   ok=1
   for ev in $fams; do
-    awk -F'\t' -v g=$g '$1==g {n++; if (!(($3=="arm" && $4=="RED") || (($3=="cell" || $3=="control") && $4=="PASS") || ($3=="info" && $4=="READ"))) bad=1} END{exit (bad || n==0)}' $work/$ev/score.tsv || ok=0
+    awk -F'\t' -v g=$g '$1==g && $3=="excluded" {x=1} $1==g {n++; if (!(($3=="arm" && $4=="RED") || (($3=="cell" || $3=="control") && $4=="PASS") || ($3=="info" && $4=="READ") || ($3=="excluded" && $4=="NOT-EVALUABLE"))) bad=1} END{exit (bad || n==0)}' $work/$ev/score.tsv || ok=0
   done
   ggreen[$g]=$ok
 done
@@ -135,6 +145,8 @@ done
 wgreen() {
   local g=${1%%:*} pre=""; [[ $1 == *:* ]] && pre=${1#*:}
   for ev in $fams; do
+    # an evaluator that recorded the whole group as not evaluable is skipped for it (the report shows n/a)
+    awk -F'\t' -v g=$g '$1==g && $3=="excluded" {f=1} END{exit !f}' $work/$ev/score.tsv && continue
     awk -F'\t' -v g=$g -v p=$pre '$1==g && index($2,p)==1 {n++; if (!(($3=="arm" && $4=="RED") || (($3=="cell" || $3=="control") && $4=="PASS") || ($3=="info" && $4=="READ"))) bad=1} END{exit (bad || n==0)}' $work/$ev/score.tsv || return 1
   done
   return 0
@@ -179,7 +191,8 @@ done < $work/rows.tsv
   print -r -- "## Cells"
   print -r -- ""
   print -r -- "Each reading shows nix/lix/determinate. A cell or control should read PASS; a seeded mutant (arm) should read"
-  print -r -- "RED, which means the cell catches it. info rows are recorded, not judged."
+  print -r -- "RED, which means the cell catches it. info rows are recorded, not judged. n/a: that evaluator refused the"
+  print -r -- "whole group before any cell ran (the group's \`excluded\` reading says why)."
   print -r -- ""
   for ev in $fams; do print -r -- "- $ev scorer exit: ${scorerc[$ev]} ($(wc -l < $work/$ev/score.tsv | tr -d ' ') readings)"; done
   print -r -- ""
@@ -188,7 +201,8 @@ done < $work/rows.tsv
     print -r -- ""
     print -r -- "| reading | role | nix/lix/determinate |"
     print -r -- "|---|---|---|"
-    awk -F'\t' -v g=$g '$1==g {print $2"\t"$3}' $work/nix/score.tsv | while IFS=$'\t' read -r n role; do
+    # every reading any evaluator made, in first-seen order
+    awk -F'\t' -v g=$g '$1==g && !seen[$2]++ {print $2"\t"$3}' $work/nix/score.tsv $work/lix/score.tsv $work/determinate/score.tsv | while IFS=$'\t' read -r n role; do
       print -r -- "| \`$n\` | $role | $(verdict $g $n) |"
     done
     print -r -- ""

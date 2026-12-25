@@ -1,0 +1,12 @@
+fixtures/den-v2-acceptance/representative.nix
+
+Derived from denful/den 99d9c70be584bb6cbd9a7dddaab04a1ee18f4525 (https://github.com/denful/den).
+It is a Den v1 test module, written against Den at that revision and recording Den's behaviour there; it
+runs inside Den's own `templates/ci` test flake (status/generate places it under
+`templates/ci/modules/den-v2-acceptance/` in a copy of Den at that revision). The file is vendored here
+unmodified.
+
+Den is licensed under the Apache License, Version 2.0; a copy of that license is in fixtures/LICENSE.den.
+This file is distributed under the same license. Den ships no NOTICE file at that revision.
+
+The rest of this repository is under the license in the repository root (LICENSE).

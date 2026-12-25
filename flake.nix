@@ -29,6 +29,15 @@
       # The cells, one attribute per evaluation (harness/cells.nix lists them with their expected readings).
       cells = import ./harness/cells.nix { inherit h; };
 
+      # Runnable examples (examples/), read with: nix eval .#examples.igloo.summary --json
+      examples = {
+        igloo = import ./examples/igloo.nix { inherit h; };
+        igloo-labels-k4 = import ./examples/igloo.nix {
+          inherit h;
+          corePath = h.cores.labels-k4;
+        };
+      };
+
       # The Den v1 source the v1 comparison runs in (status/generate copies it and adds the fixture and the twin).
       lib.denSource = "${inputs.den}";
 

@@ -5,6 +5,7 @@
 #          control  a reading that must hold on both arms of a pair: PASS or FAIL
 #          arm      a seeded mutant's reading of a cell: RED (the cell discriminates) or GREEN (it does not)
 #          info     a recorded reading with no expectation (the label-spelling comparison): READ
+#          excluded the evaluator refused the whole group before any cell ran: NOT-EVALUABLE, with the refusal
 # Any reading whose output is missing or unreadable is NOMEASURE, never a pass. Exit 0 only when every cell and
 # control PASSes, every arm is RED and nothing is NOMEASURE; 2 if anything could not be measured; else 1.
 D=${1:?dir}
@@ -193,6 +194,9 @@ t=o03a-den-core-none
 
 # ---- v1 (Den v1 at the flake's `den` pin: the vendored acceptance fixture, and the twin of the O03a cells) ----
 VD=$D/v1
+if [[ -s $VD/UNEVALUABLE ]]; then
+  emit v1 den-v1-test-flake excluded NOT-EVALUABLE "$(< $VD/UNEVALUABLE)"
+else
 typeset -i nfix=0
 for f in $VD/fixture-*.rc(N); do
   t=${f:t:r}; (( nfix++ ))
@@ -225,6 +229,7 @@ for p in p4 p5; do
 done
 t=twin-none; k=$LD/o03a-den-core-none.json
 [[ -s $VD/$t.json && -s $k ]] && emit v1 "den-core-vs-v1-none-labels" info READ "v1: $(J -c '{domain,hostName,timeZone}' $VD/$t.json) den-core: $(J -c '.labels' $k)" || emit v1 "den-core-vs-v1-none-labels" info NOMEASURE "missing"
+fi
 
 # ---- gen (Gen-owned rows: the member's own ci tests at the member revision the hub pins) ----
 GD=$D/gen
