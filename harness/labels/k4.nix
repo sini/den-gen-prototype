@@ -18,6 +18,8 @@ let
   NP = h.nixpkgsPath;
   np = import (NP + "/lib");
   A = r.aspects; M = r.merge; R = r.rules; Dl = r.delivery; B = r.bind; H = r.identity.hashIdentity;
+  # terminalOf is adapted from Gen (github:sini/gen be8c308e, flakeModules/default.nix `terminalOf`), MIT-licensed;
+  # Gen's copyright and permission notice is reproduced in LICENSE.
   terminalOf = record: args:
     let
       peerKeys = b.attrNames args.extent;

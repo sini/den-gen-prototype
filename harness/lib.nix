@@ -25,6 +25,8 @@ rec {
     H = r.identity.hashIdentity;
   };
   # gen-delivery's terminal record, applied to one unit (the adapter of the record the core hands over).
+  # terminalOf is adapted from Gen (github:sini/gen be8c308e, flakeModules/default.nix `terminalOf`), MIT-licensed;
+  # Gen's copyright and permission notice is reproduced in LICENSE.
   terminalOf =
     record: args:
     let

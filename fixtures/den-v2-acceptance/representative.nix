@@ -1,3 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+# Derived from denful/den 99d9c70be584bb6cbd9a7dddaab04a1ee18f4525 (https://github.com/denful/den), which is licensed
+# under the Apache License, Version 2.0: see fixtures/LICENSE.den and fixtures/NOTICE. Den carries no copyright line
+# and no NOTICE file at that revision. Changed from the original: these five header lines were added; nothing else.
+#
 # Den v2 acceptance fixture: one representative fleet, end to end, frozen at
 # den 99d9c70b. Each cell names the documented promise it records; the
 # expected values were read from den at that commit, not from a spec.

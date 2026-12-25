@@ -461,5 +461,30 @@
         "gen:gen-delivery-ci-lock"
       ]
     }
+  ],
+  "design_items": [
+    {
+      "name": "one lazy graph serving build, hasAspect and positional excludes, with existing Gen functions",
+      "status": "design under way; not implemented in core/den-core.nix",
+      "cells_here": []
+    },
+    {
+      "name": "positional excludes",
+      "status": "approved design; NOT implemented in core/den-core.nix (the core has no exclude support); no cell here exercises them",
+      "rows": [
+        "A04b",
+        "P02b",
+        "X02b1"
+      ],
+      "cells_here": []
+    },
+    {
+      "name": "hasAspect",
+      "status": "core/den-core.nix carries no hasAspect reader; no cell here exercises hasAspect. A shared-graph hasAspect proof exists as a separate experiment outside this repository; it is not accepted core. A prototype with its own hasAspect reader is a comparison baseline only, to be replaced by the unified-graph reading",
+      "rows": [
+        "A06"
+      ],
+      "cells_here": []
+    }
   ]
 }

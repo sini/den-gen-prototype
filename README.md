@@ -57,6 +57,17 @@ by hand.
 - Parity with Den v1 on any real configuration.
 - Any performance claim.
 
+**Designed, not implemented here:**
+
+- **Positional excludes** are an approved design but are NOT implemented in `core/den-core.nix`, which has no
+  exclude support. No cell in this repository exercises them.
+- **hasAspect**: `core/den-core.nix` carries no hasAspect reader, and no cell here exercises hasAspect.
+  - A shared-graph hasAspect proof exists as a separate experiment outside this repository. It is not accepted core.
+  - A prototype with its own hasAspect reader is a comparison baseline only, to be replaced by the unified-graph
+    reading.
+- The design under way serves build, hasAspect and positional excludes from one lazy graph, with existing Gen
+  functions. That design is not what this repository implements.
+
 **Known limitations:**
 
 - `core/den-core.nix` labels definitions `den:<class>@<path>`, while Den v1 and `labels-k4` use `<class>@<path>`.
@@ -66,11 +77,20 @@ by hand.
 
 ## How to run
 
-You need a Nix with flakes enabled. Run everything from a checkout of this repository.
+The shortest example needs only Nix (2.18 or later) and git. It uses no credentials, no extra substituters and no lock
+change:
 
 ```sh
-# the example: one host, one member, evaluated by the core to a real NixOS system
-nix eval .#examples.igloo.summary --json
+git clone https://github.com/sini/den-gen-prototype && cd den-gen-prototype
+nix --extra-experimental-features 'nix-command flakes' eval .#examples.igloo.summary --json
+```
+
+It evaluates one host and one member through the core to a real NixOS system, and prints the host's values and their
+definition labels.
+
+The rest assumes flakes are enabled and runs from the checkout:
+
+```sh
 # the same fleet on the labels-k4 variant (Den v1's label spelling)
 nix eval .#examples.igloo-labels-k4.summary --json
 
@@ -92,5 +112,14 @@ and the evaluator versions, and nothing that varies between runs.
 
 ## License
 
-MIT, as for the Gen libraries (`LICENSE`). The vendored Den fixture is under the Apache License 2.0
-(`fixtures/NOTICE`, `fixtures/LICENSE.den`).
+- **This repository's own files** are under the MIT license (`LICENSE`), the license of the Gen libraries.
+- **From Gen (MIT).** The `terminalOf` helper in `harness/` is adapted from Gen's `flakeModules/default.nix`. Each
+  adapted copy says so in a comment, and Gen's copyright and permission notice is reproduced in `LICENSE`, the same
+  MIT text Gen ships.
+- **From Den (Apache-2.0).** The one file from Den, `fixtures/den-v2-acceptance/representative.nix`, stays under the
+  Apache License 2.0. It carries an SPDX header and a change note. `fixtures/LICENSE.den` holds the license, and
+  `fixtures/NOTICE` holds the provenance and the modification. Den carries no copyright line or NOTICE file at that
+  revision.
+- **Compatibility.** MIT places no condition on the repository that conflicts with Apache-2.0, so the two can ship
+  together. The Apache-2.0 file keeps its own license and notices (Apache-2.0 section 4), and the MIT files keep the
+  MIT notice.

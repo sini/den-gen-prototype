@@ -88,6 +88,18 @@ revision the flake pins.
 - **Entry and release are separate gates.** A release requires parity with nixpkgs. Den v1 parity is open, and this
   prototype claims neither gate.
 
+## Designed, not implemented in this prototype
+
+- **One lazy graph for build, hasAspect and positional excludes.** The design under way serves the build, hasAspect
+  queries and positional excludes from one lazy graph, using existing Gen functions. It is not implemented in
+  `core/den-core.nix`.
+- **Positional excludes.** These are an approved design. They are NOT implemented in `core/den-core.nix`, which
+  has no exclude support, and no cell in this repository exercises them.
+- **hasAspect.** `core/den-core.nix` has no hasAspect reader, and no cell here exercises one.
+  - A prototype that reads hasAspect with its own reader is a comparison baseline only, to be replaced by the
+    unified-graph reading. It is not this architecture.
+  - The shared-graph hasAspect proof is a separate experiment, not accepted core.
+
 ## Where the prototype stands against this design
 
 `status/PROGRESS.md` is generated from this repository's own cells and is the only status claim the repository

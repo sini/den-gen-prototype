@@ -26,6 +26,8 @@ let
   A = r.aspects; M = r.merge; R = r.rules; Dl = r.delivery; B = r.bind; H = r.identity.hashIdentity;
   sys = "x86_64-linux";
   F = f: if form == "functor" then np.setFunctionArgs f (np.functionArgs f) else if form == "lambda" then f else throw "form";
+  # terminalOf is adapted from Gen (github:sini/gen be8c308e, flakeModules/default.nix `terminalOf`), MIT-licensed;
+  # Gen's copyright and permission notice is reproduced in LICENSE.
   terminalOf = record: args:
     let
       peerKeys = builtins.attrNames args.extent;

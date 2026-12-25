@@ -24,7 +24,7 @@ out=${DGP_OUT:-$root/status/PROGRESS.md}
 
 EV=${DGP_EVALUATORS:-}
 if [[ -z $EV ]]; then
-  EV=$(nix build --no-link --print-out-paths "$root#evaluators") || { print -u2 -r -- "generate: could not build .#evaluators"; exit 2; }
+  EV=$(nix --extra-experimental-features "nix-command flakes" build --no-link --print-out-paths "$root#evaluators") || { print -u2 -r -- "generate: could not build .#evaluators"; exit 2; }
 fi
 fams=(nix lix determinate)
 for ev in $fams; do
@@ -220,6 +220,12 @@ done < $work/rows.tsv
   print -r -- "| id | contract | status | scope | here |"
   print -r -- "|---|---|---|---|---|"
   cat $rows
+  print -r -- ""
+  print -r -- "## Design items not implemented here"
+  print -r -- ""
+  print -r -- "Transcribed from status/contract.json. None of these is exercised by a cell in this repository."
+  print -r -- ""
+  jq -r '.design_items[]? | "- **\(.name)**: \(.status)\(if (.rows // []) != [] then " (rows: \(.rows | join(", ")))" else "" end)"' $root/status/contract.json
   print -r -- ""
   print -r -- "## Counts"
   print -r -- ""
