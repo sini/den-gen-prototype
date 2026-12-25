@@ -6,7 +6,7 @@ EXPERIMENTAL feasibility prototype. This report claims no Phase 3 gate, no parit
 
 ## Provenance
 
-- commit: `773c746a0e0f76d2e1da12aa4c33a943b92e87d2`
+- commit: `bcba0d1e874340f488ffd68fcfc68a7ebbf8011b`
 - gen: `sini/gen be8c308e67ce1aa53d66e512d02ec15a72a234f5`
 - gen-harness (evaluators): `sini/gen-harness edcdbe7f79ac9517d025317f2366126b762ac761`
 - nixpkgs: `NixOS/nixpkgs 64c08a7ca051951c8eae34e3e3cb1e202fe36786`
@@ -361,6 +361,14 @@ group backing it in this repository reads as expected under all three evaluators
 | L01a | valid neighbours unforced; user-record demand scope-local | PROVEN | SCRATCH | not reproduced in this repo |
 | L01b | an unread facet or channel throw stays unread | PROVEN | INTEGRATED, Gen-owned, off-core | PROVEN here, under nix, lix, determinate (gen:declared-key-walk.,gen:gen-aspects-ci-lock) |
 | L01c | `project(...).aspects` does not misread a name-carrying declared channel/facet value as a node, and does not force declared values | PROVEN | INTEGRATED, Gen-owned, off-core | PROVEN here, under nix, lix, determinate (gen:published-registry.,gen:arm-published-registry.,gen:gen-delivery-ci-lock) |
+
+## Design items not implemented here
+
+Transcribed from status/contract.json. None of these is exercised by a cell in this repository.
+
+- **one lazy graph serving build, hasAspect and positional excludes, with existing Gen functions**: design under way; not implemented in core/den-core.nix
+- **positional excludes**: approved design; NOT implemented in core/den-core.nix (the core has no exclude support); no cell here exercises them (rows: A04b, P02b, X02b1)
+- **hasAspect**: core/den-core.nix carries no hasAspect reader; no cell here exercises hasAspect. A shared-graph hasAspect proof exists as a separate experiment outside this repository; it is not accepted core. A prototype with its own hasAspect reader is a comparison baseline only, to be replaced by the unified-graph reading (rows: A06)
 
 ## Counts
 
