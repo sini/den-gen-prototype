@@ -56,6 +56,8 @@
             pkgs.git
             pkgs.coreutils
             pkgs.gnugrep
+            pkgs.gawk
+            pkgs.gnused
           ];
           # The PATH built here (these tools, then the caller's) travels as DGP_PATH: zsh always reads
           # /etc/zshenv, and a system zshenv may reset PATH; status/generate restores it first.
