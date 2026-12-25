@@ -11,7 +11,7 @@
     "AWKWARD",
     "PROVEN"
   ],
-  "note": "status and scope are transcribed from the contract-completeness matrix v1.1 as data; they are not measurements made in this repository. witness names the cell groups in this repository that bear on a row.",
+  "note": "status and scope are transcribed from the contract-completeness matrix v1.1 as data; they are not measurements made in this repository. witness names the cells in this repository that bear on a row: a group, or <group>:<reading-name prefix>.",
   "rows": [
     {
       "id": "B01",
@@ -376,7 +376,8 @@
       "status": "AWKWARD",
       "scope": "SCRATCH",
       "witness": [
-        "labels"
+        "labels",
+        "v1:labels-k4-equals-v1"
       ]
     },
     {
@@ -443,13 +444,22 @@
       "id": "L01b",
       "contract": "an unread facet or channel throw stays unread",
       "status": "PROVEN",
-      "scope": "INTEGRATED, Gen-owned, off-core"
+      "scope": "INTEGRATED, Gen-owned, off-core",
+      "witness": [
+        "gen:declared-key-walk.",
+        "gen:gen-aspects-ci-lock"
+      ]
     },
     {
       "id": "L01c",
       "contract": "`project(...).aspects` does not misread a name-carrying declared channel/facet value as a node, and does not force declared values",
       "status": "PROVEN",
-      "scope": "INTEGRATED, Gen-owned, off-core"
+      "scope": "INTEGRATED, Gen-owned, off-core",
+      "witness": [
+        "gen:published-registry.",
+        "gen:arm-published-registry.",
+        "gen:gen-delivery-ci-lock"
+      ]
     }
   ]
 }

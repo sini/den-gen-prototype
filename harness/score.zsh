@@ -8,7 +8,7 @@
 # Any reading whose output is missing or unreadable is NOMEASURE, never a pass. Exit 0 only when every cell and
 # control PASSes, every arm is RED and nothing is NOMEASURE; 2 if anything could not be measured; else 1.
 D=${1:?dir}
-[[ -d $D/keying && -d $D/sites && -d $D/labels ]] || { print -u2 -r -- "score: no cell outputs under $D"; exit 2; }
+[[ -d $D/keying && -d $D/sites && -d $D/labels && -d $D/v1 && -d $D/gen ]] || { print -u2 -r -- "score: no cell outputs under $D"; exit 2; }
 typeset -i nom=0 bad=0 rows=0
 emit() { # group name role verdict detail
   print -r -- "$1	$2	$3	$4	${5//$'\t'/ }"; (( rows++ ))
@@ -190,6 +190,75 @@ for case in channel nchannel control settings nsettings provides deep; do
 done
 t=o03a-den-core-none
 [[ -s $LD/$t.rc ]] && emit labels "$t" info READ "rc=$(< $LD/$t.rc) $( [[ -s $LD/$t.json ]] && J -c '.labels' $LD/$t.json 2>/dev/null)" || emit labels "$t" info NOMEASURE "no rc"
+
+# ---- v1 (Den v1 at the flake's `den` pin: the vendored acceptance fixture, and the twin of the O03a cells) ----
+VD=$D/v1
+typeset -i nfix=0
+for f in $VD/fixture-*.rc(N); do
+  t=${f:t:r}; (( nfix++ ))
+  if [[ $(< $f) != 0 || ! -s $VD/$t.json ]]; then emit v1 "$t" cell NOMEASURE "rc $(< $f)"; continue; fi
+  J -e '.expr == .expected' $VD/$t.json > /dev/null 2>&1; r=$?
+  case $r in 0) emit v1 "$t" cell PASS "";; 1) emit v1 "$t" cell FAIL "$(J -c '.expr' $VD/$t.json | cut -c1-200)";; *) emit v1 "$t" cell NOMEASURE "jq rc=$r";; esac
+done
+(( nfix > 0 )) || emit v1 fixture cell NOMEASURE "no fixture cell outputs"
+# the labels-k4 variant reads as Den v1 on the O03a fixture: labels and values (none), and each producer label of p1, p2
+t=twin-none; k=$LD/o03a-labels-k4-none.json
+if [[ -s $VD/$t.rc && $(< $VD/$t.rc) == 0 && -s $VD/$t.json && -s $k ]]; then
+  J -e -n --slurpfile v $VD/$t.json --slurpfile c $k '$v[0] as $V | $c[0] as $C | {domain: $V.domain, hostName: $V.hostName, timeZone: $V.timeZone} == $C.labels and $V.values == $C.values' > /dev/null 2>&1; r=$?
+  case $r in 0) emit v1 "labels-k4-equals-v1-none" cell PASS "";; 1) emit v1 "labels-k4-equals-v1-none" cell FAIL "$(J -c '.' $VD/$t.json | cut -c1-200)";; *) emit v1 "labels-k4-equals-v1-none" cell NOMEASURE "jq rc=$r";; esac
+else emit v1 "labels-k4-equals-v1-none" cell NOMEASURE "twin-none or o03a-labels-k4-none missing"; fi
+inlines() { # err file -> the sorted "In `label': value" lines of its last error block, one line
+  awk '/^ *error:/{b=""} {b=b $0 "\n"} END{printf "%s", b}' $1 | grep -o "In \`[^']*': .*" | sed 's/[[:space:]]*$//' | sort | tr '\n' ';'
+}
+for p in p1 p2; do
+  t=twin-$p; k=$LD/o03a-labels-k4-$p.err
+  if [[ -s $VD/$t.rc && $(< $VD/$t.rc) == 1 && -s $k ]]; then
+    a=$(inlines $VD/$t.err); c=$(inlines $k)
+    if [[ -z $a || -z $c ]]; then emit v1 "labels-k4-equals-v1-$p" cell NOMEASURE "no producer lines"
+    elif [[ $a == $c ]]; then emit v1 "labels-k4-equals-v1-$p" cell PASS "$a"
+    else emit v1 "labels-k4-equals-v1-$p" cell FAIL "v1: $a | labels-k4: $c"; fi
+  else emit v1 "labels-k4-equals-v1-$p" cell NOMEASURE "twin-$p rc not 1 or labels-k4 output missing"; fi
+done
+for p in p4 p5; do
+  t=twin-$p
+  [[ -s $VD/$t.rc ]] && emit v1 "$t" info READ "rc=$(< $VD/$t.rc) v1: $(awk '/^ *error:/{b=""} {b=b $0 " "} END{print b}' $VD/$t.err | tr -s '[:space:]' ' ' | grep -o 'error: .*' | cut -c1-200)" || emit v1 "$t" info NOMEASURE "no rc"
+done
+t=twin-none; k=$LD/o03a-den-core-none.json
+[[ -s $VD/$t.json && -s $k ]] && emit v1 "den-core-vs-v1-none-labels" info READ "v1: $(J -c '{domain,hostName,timeZone}' $VD/$t.json) den-core: $(J -c '.labels' $k)" || emit v1 "den-core-vs-v1-none-labels" info NOMEASURE "missing"
+
+# ---- gen (Gen-owned rows: the member's own ci tests at the member revision the hub pins) ----
+GD=$D/gen
+typeset -i ngen=0
+for suite in declared-key-walk published-registry; do
+  for f in $GD/$suite.*.rc(N); do
+    t=${f:t:r}; (( ngen++ ))
+    if [[ $(< $f) != 0 || ! -s $GD/$t.json ]]; then emit gen "$t" cell FAIL "rc $(< $f): $(grep -E '^ *error:' $GD/$t.err 2>/dev/null | tail -1 | cut -c1-160)"; continue; fi
+    J -e 'has("expr") and has("expected") and .expr == .expected' $GD/$t.json > /dev/null 2>&1; r=$?
+    case $r in 0) emit gen "$t" cell PASS "";; 1) emit gen "$t" cell FAIL "$(J -c '.expr' $GD/$t.json | cut -c1-160)";; *) emit gen "$t" cell NOMEASURE "jq rc=$r";; esac
+  done
+done
+(( ngen > 0 )) || emit gen suites cell NOMEASURE "no member test outputs"
+for f in $GD/arm-published-registry.*.rc(N); do
+  t=${f:t:r}
+  if [[ $(< $f) == 0 ]] && J -e '.expr == .expected' $GD/$t.json > /dev/null 2>&1; then emit gen "$t" arm GREEN "holds without the registry fix"
+  else emit gen "$t" arm RED "rc $(< $f) $(grep -E '^ *error:' $GD/$t.err 2>/dev/null | tail -1 | cut -c1-160)"; fi
+done
+# the member's ci lock resolves every Gen member it shares with this flake's gen input to the same revision
+for mem in gen-aspects gen-delivery; do
+  m=$GD/$mem.ci-lock.json
+  [[ -s $m && -s $GD/hub.lock ]] || { emit gen "$mem-ci-lock-agrees-with-hub" control NOMEASURE "metadata missing"; continue; }
+  res=$(J -r -n --slurpfile M $m --slurpfile H $GD/hub.lock '
+    ($M[0].locks) as $L | ($H[0]) as $HL |
+    ($HL.nodes[$HL.nodes[$HL.root].inputs.gen].inputs) as $hin |
+    def rev(l; k): l.nodes[k].locked.rev;
+    [ $L.nodes[$L.root].inputs | to_entries[] | select(.key | startswith("gen-")) | select(.value|type=="string") | select($hin[.key] != null)
+      | {k: .key, m: rev($L; .value), h: rev($HL; $hin[.key])} ] as $s |
+    "\($s|length) \([ $s[] | select(.m != .h) ] | length) \([ $s[] | select(.m != .h) | .k ] | join(","))"' 2>/dev/null) || { emit gen "$mem-ci-lock-agrees-with-hub" control NOMEASURE "jq failed"; continue; }
+  read -r nsh ndiff names <<< "$res"
+  if (( nsh == 0 )); then emit gen "$mem-ci-lock-agrees-with-hub" control NOMEASURE "no shared members found"
+  elif (( ndiff == 0 )); then emit gen "$mem-ci-lock-agrees-with-hub" control PASS "$nsh shared members"
+  else emit gen "$mem-ci-lock-agrees-with-hub" control FAIL "$ndiff of $nsh differ: $names"; fi
+done
 
 (( rows > 0 )) || { print -u2 -r -- "score: no readings"; exit 2; }
 (( nom > 0 )) && exit 2; (( bad > 0 )) && exit 1; exit 0

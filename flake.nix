@@ -29,6 +29,9 @@
       # The cells, one attribute per evaluation (harness/cells.nix lists them with their expected readings).
       cells = import ./harness/cells.nix { inherit h; };
 
+      # The Den v1 source the v1 comparison runs in (status/generate copies it and adds the fixture and the twin).
+      lib.denSource = "${inputs.den}";
+
       # The three evaluators the progress report runs every cell under, from the pinned gen-harness.
       packages.${system} = {
         evaluators = import "${inputs.gen-harness}/evaluators.nix" {

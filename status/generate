@@ -40,6 +40,20 @@ neval() { # family out err -- nix args...
   env -u NIX_PATH NIX_CONFIG="$(conf $fam)" $EV/$fam/bin/nix "$@" > $o 2> $e
 }
 
+# ---- the Den v1 tree: den (the flake's `den` input) plus the vendored fixture and the v1 twin module ----
+v1t=$work/v1tree
+if [[ ! -d $v1t ]]; then
+  dsrc=$(neval nix /dev/stdout $work/densource.err eval --raw "$root#lib.denSource") || { print -u2 -r -- "generate: could not read lib.denSource"; exit 2; }
+  [[ -d $dsrc/templates/ci ]] || { print -u2 -r -- "generate: $dsrc holds no templates/ci"; exit 2; }
+  cp -r $dsrc $v1t && chmod -R u+w $v1t || exit 2
+  mkdir -p $v1t/templates/ci/modules/den-v2-acceptance $v1t/templates/ci/modules/zz-o03a-labels || exit 2
+  cp $root/fixtures/den-v2-acceptance/representative.nix $v1t/templates/ci/modules/den-v2-acceptance/ || exit 2
+  cp $root/harness/v1/o03a-labels.nix $v1t/templates/ci/modules/zz-o03a-labels/ || exit 2
+fi
+v1eval() { # family out err attr apply
+  neval $1 $2 $3 eval --json --override-input den "path:$v1t" "path:$v1t/templates/ci#tests.$4" --apply "$5"
+}
+
 typeset -A vers scorerc
 for ev in $fams; do
   vers[$ev]=$(env -u NIX_PATH NIX_CONFIG="$(conf $ev)" $EV/$ev/bin/nix --version 2>/dev/null | head -1)
@@ -58,6 +72,37 @@ for ev in $fams; do
       neval $ev $O/$g/$t.json $O/$g/$t.err eval --json "$root#cells.$g.\"$t\"" && rc=0 || rc=$?
       print -r -- $rc > $O/$g/$t.rc
     done
+  done
+  mkdir -p $O/v1
+  for suite in den-v2-acceptance zz-o03a-labels; do
+    v1eval $ev $O/v1/$suite.names.json $O/v1/$suite.names.err $suite 'builtins.attrNames' || { print -u2 -r -- "generate: $ev could not list Den v1 suite $suite"; tail -5 $O/v1/$suite.names.err >&2; exit 2; }
+    for t in $(jq -r '.[]' $O/v1/$suite.names.json); do
+      if [[ $suite == den-v2-acceptance ]]; then tag=fixture-$t; ap='c: { inherit (c) expr expected; }'; else tag=twin-$t; ap='c: c.expr'; fi
+      v1eval $ev $O/v1/$tag.json $O/v1/$tag.err "$suite.$t" "$ap" && rc=0 || rc=$?
+      print -r -- $rc > $O/v1/$tag.rc
+    done
+  done
+  # gen: Gen-owned rows, run here as the member's own ci tests at the member revision this flake's gen input pins
+  mkdir -p $O/gen
+  cp $root/flake.lock $O/gen/hub.lock
+  for spec in "gen-aspects declared-key-walk" "gen-delivery published-registry"; do
+    mem=${spec%% *}; suite=${spec#* }
+    rev=$(jq -r --arg m $mem '.nodes as $N | $N[$N[.root].inputs.gen].inputs[$m] as $k | $N[$k].locked.rev' $root/flake.lock)
+    [[ $rev =~ '^[0-9a-f]{40}$' ]] || { print -u2 -r -- "generate: no pinned revision for $mem in flake.lock"; exit 2; }
+    ref="github:sini/$mem/$rev?dir=ci"
+    print -r -- $rev > $O/gen/$mem.rev
+    neval $ev $O/gen/$mem.ci-lock.json $O/gen/$mem.ci-lock.err flake metadata --json $ref || { print -u2 -r -- "generate: $ev could not read $ref"; exit 2; }
+    neval $ev $O/gen/$suite.names.json $O/gen/$suite.names.err eval --json "$ref#tests.$suite" --apply 'builtins.attrNames' || { print -u2 -r -- "generate: $ev could not list $mem $suite"; exit 2; }
+    for t in $(jq -r '.[]' $O/gen/$suite.names.json); do
+      neval $ev $O/gen/$suite.$t.json $O/gen/$suite.$t.err eval --json "$ref#tests.$suite.$t" --apply 'c: { inherit (c) expr expected; }' && rc=0 || rc=$?
+      print -r -- $rc > $O/gen/$suite.$t.rc
+    done
+  done
+  # the red arm: gen-delivery's published-registry suite with gen-aspects taken back to the parent of the registry fix
+  rev=$(< $O/gen/gen-delivery.rev)
+  for t in $(jq -r '.[]' $O/gen/published-registry.names.json); do
+    neval $ev $O/gen/arm-published-registry.$t.json $O/gen/arm-published-registry.$t.err eval --json --override-input gen-aspects github:sini/gen-aspects/7377c13599e3d88e5725bfb3bc455945877bcefb "github:sini/gen-delivery/$rev?dir=ci#tests.published-registry.$t" --apply 'c: { inherit (c) expr expected; }' && rc=0 || rc=$?
+    print -r -- $rc > $O/gen/arm-published-registry.$t.rc
   done
   zsh $root/harness/score.zsh $O > $O/score.tsv && scorerc[$ev]=0 || scorerc[$ev]=$?
   print -u2 -r -- "generate: $ev score rc=${scorerc[$ev]} ($(wc -l < $O/score.tsv | tr -d ' ') readings)"
@@ -78,13 +123,22 @@ verdict() { # group name -> "<nix>/<lix>/<det>"
 }
 # a group is green when every evaluator's scorer read every one of its readings as expected
 typeset -A ggreen
-for g in keying sites labels; do
+for g in keying sites labels v1 gen; do
   ok=1
   for ev in $fams; do
     awk -F'\t' -v g=$g '$1==g {n++; if (!(($3=="arm" && $4=="RED") || (($3=="cell" || $3=="control") && $4=="PASS") || ($3=="info" && $4=="READ"))) bad=1} END{exit (bad || n==0)}' $work/$ev/score.tsv || ok=0
   done
   ggreen[$g]=$ok
 done
+# a witness is a group, or <group>:<reading-name-prefix>; it is green when every evaluator reads every matching reading
+# as expected, and at least one reading matches
+wgreen() {
+  local g=${1%%:*} pre=""; [[ $1 == *:* ]] && pre=${1#*:}
+  for ev in $fams; do
+    awk -F'\t' -v g=$g -v p=$pre '$1==g && index($2,p)==1 {n++; if (!(($3=="arm" && $4=="RED") || (($3=="cell" || $3=="control") && $4=="PASS") || ($3=="info" && $4=="READ"))) bad=1} END{exit (bad || n==0)}' $work/$ev/score.tsv || return 1
+  done
+  return 0
+}
 typeset -i total=0 proven=0 notrep=0 backedother=0
 rows=$work/rows.md
 jq -r '.rows[] | [.id, .contract, .status, (.scope // "-"), ((.witness // []) | join(","))] | @tsv' $root/status/contract.json > $work/rows.tsv || { print -u2 -r -- "generate: unreadable contract.json"; exit 2; }
@@ -94,7 +148,7 @@ while IFS=$'\t' read -r id ct st sc wt; do
   if [[ -z $wt ]]; then
     here="not reproduced in this repo"; (( notrep++ ))
   else
-    allg=1; for w in ${(s:,:)wt}; do [[ ${ggreen[$w]:-0} == 1 ]] || allg=0; done
+    allg=1; for w in ${(s:,:)wt}; do wgreen $w || allg=0; done
     if (( allg )) && [[ $st == PROVEN ]]; then here="PROVEN here ($wt)"; (( proven++ ))
     elif (( allg )); then here="cells here read as expected x3 ($wt); status unchanged, not reproduced as PROVEN"; (( backedother++ ))
     else here="cells here NOT as expected ($wt); not reproduced in this repo"; (( notrep++ )); fi
@@ -129,7 +183,7 @@ done < $work/rows.tsv
   print -r -- ""
   for ev in $fams; do print -r -- "- $ev scorer exit: ${scorerc[$ev]} ($(wc -l < $work/$ev/score.tsv | tr -d ' ') readings)"; done
   print -r -- ""
-  for g in keying sites labels; do
+  for g in keying sites labels v1 gen; do
     print -r -- "### $g ($([[ ${ggreen[$g]} == 1 ]] && print -r -- "all as expected" || print -r -- "NOT all as expected"))"
     print -r -- ""
     print -r -- "| reading | role | nix/lix/determinate |"
