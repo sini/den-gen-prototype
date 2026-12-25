@@ -126,7 +126,7 @@ verdict() { # group name -> "<nix>/<lix>/<det>"
   local g=$1 n=$2 v=() x
   for ev in $fams; do
     x=$(awk -F'\t' -v g=$g -v n=$n '$1==g && $2==n {print $4; exit}' $work/$ev/score.tsv)
-    if [[ -z $x ]] && awk -F'\t' -v g=$g '$1==g && $3=="excluded" {f=1} END{exit !f}' $work/$ev/score.tsv; then x=n/a; fi
+    if [[ -z $x ]] && awk -F'\t' -v g=$g '$1==g && $3=="excluded" {f=1} END{exit !f}' $work/$ev/score.tsv; then x=not-run; fi
     v+=( ${x:-ABSENT} )
   done
   print -r -- ${(j:/:)v}
@@ -145,8 +145,8 @@ done
 wgreen() {
   local g=${1%%:*} pre=""; [[ $1 == *:* ]] && pre=${1#*:}
   for ev in $fams; do
-    # an evaluator that recorded the whole group as not evaluable is skipped for it (the report shows n/a)
-    awk -F'\t' -v g=$g '$1==g && $3=="excluded" {f=1} END{exit !f}' $work/$ev/score.tsv && continue
+    # an evaluator that recorded the whole group as not evaluable is skipped for it (the report shows not-run)
+    if awk -F'\t' -v g=$g '$1==g && $3=="excluded" {f=1} END{exit !f}' $work/$ev/score.tsv; then wskip[$ev]=1; continue; fi
     awk -F'\t' -v g=$g -v p=$pre '$1==g && index($2,p)==1 {n++; if (!(($3=="arm" && $4=="RED") || (($3=="cell" || $3=="control") && $4=="PASS") || ($3=="info" && $4=="READ"))) bad=1} END{exit (bad || n==0)}' $work/$ev/score.tsv || return 1
   done
   return 0
@@ -160,9 +160,12 @@ while IFS=$'\t' read -r id ct st sc wt; do
   if [[ -z $wt ]]; then
     here="not reproduced in this repo"; (( notrep++ ))
   else
+    typeset -A wskip; wskip=()
     allg=1; for w in ${(s:,:)wt}; do wgreen $w || allg=0; done
-    if (( allg )) && [[ $st == PROVEN ]]; then here="PROVEN here ($wt)"; (( proven++ ))
-    elif (( allg )); then here="cells here read as expected x3 ($wt); status unchanged, not reproduced as PROVEN"; (( backedother++ ))
+    evs=(); for ev in $fams; do [[ -n ${wskip[$ev]:-} ]] && evs+=( "$ev (not evaluable for part)" ) || evs+=( $ev ); done
+    under="under ${(j:, :)evs}"
+    if (( allg )) && [[ $st == PROVEN ]]; then here="PROVEN here, $under ($wt)"; (( proven++ ))
+    elif (( allg )); then here="cells here read as expected $under ($wt); status unchanged, not reproduced as PROVEN"; (( backedother++ ))
     else here="cells here NOT as expected ($wt); not reproduced in this repo"; (( notrep++ )); fi
   fi
   print -r -- "| $id | ${ct//|/\\|} | $st | $sc | $here |" >> $rows
@@ -191,13 +194,14 @@ done < $work/rows.tsv
   print -r -- "## Cells"
   print -r -- ""
   print -r -- "Each reading shows nix/lix/determinate. A cell or control should read PASS; a seeded mutant (arm) should read"
-  print -r -- "RED, which means the cell catches it. info rows are recorded, not judged. n/a: that evaluator refused the"
-  print -r -- "whole group before any cell ran (the group's \`excluded\` reading says why)."
+  print -r -- "RED, which means the cell catches it. info rows are recorded, not judged. not-run: that evaluator refused"
+  print -r -- "the whole group before any cell ran (the group's \`excluded\` reading says why)."
   print -r -- ""
   for ev in $fams; do print -r -- "- $ev scorer exit: ${scorerc[$ev]} ($(wc -l < $work/$ev/score.tsv | tr -d ' ') readings)"; done
   print -r -- ""
   for g in keying sites labels v1 gen; do
-    print -r -- "### $g ($([[ ${ggreen[$g]} == 1 ]] && print -r -- "all as expected" || print -r -- "NOT all as expected"))"
+    ex=(); for ev in $fams; do awk -F'\t' -v g=$g '$1==g && $3=="excluded" {f=1} END{exit !f}' $work/$ev/score.tsv && ex+=( $ev ); done
+    print -r -- "### $g ($([[ ${ggreen[$g]} == 1 ]] && print -r -- "all as expected" || print -r -- "NOT all as expected")$( (( $#ex )) && print -r -- "; not evaluable under ${(j:, :)ex}"))"
     print -r -- ""
     print -r -- "| reading | role | nix/lix/determinate |"
     print -r -- "|---|---|---|"
