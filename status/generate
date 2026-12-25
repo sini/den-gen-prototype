@@ -10,8 +10,8 @@
 #   DGP_OUT         the report path (default: status/PROGRESS.md)
 #
 # The report holds no timestamp, no temporary path and not the commit that will contain it: it names the measured
-# source, the last commit touching anything other than status/PROGRESS.md, so committing the report changes nothing
-# it records, and two runs on the same source, inputs and evaluators give the same bytes.
+# source, the last test-relevant commit (report-only paths excluded), so committing the report or editing the README
+# changes nothing it records, and two runs on the same source, inputs and evaluators give the same bytes.
 # Exit 0 when every cell, control and arm reads as expected under all three evaluators; 1 when any reads otherwise;
 # 2 when anything could not be measured (a missing evaluator, an unreadable output, an empty cell list).
 setopt no_unset pipe_fail
@@ -22,10 +22,12 @@ for f in flake.nix flake.lock harness/cells.nix harness/score.zsh status/contrac
   [[ -f $root/$f ]] || { print -u2 -r -- "generate: $root/$f missing (run from the repository root)"; exit 2; }
 done
 git -C $root rev-parse --git-dir > /dev/null || { print -u2 -r -- "generate: $root is not a git checkout"; exit 2; }
-# the measured source: the last commit touching any tracked path other than the report itself
-commit=$(git -C $root log -1 --format=%H -- . ':!status/PROGRESS.md') || { print -u2 -r -- "generate: no commit"; exit 2; }
+# the measured source: the last TEST-RELEVANT commit, ignoring report-only paths (the report itself, README, docs,
+# LICENSE, fixtures/NOTICE), so regenerating at that commit gives this same report
+reportonly=( ':!status/PROGRESS.md' ':!README.md' ':!docs' ':!LICENSE' ':!fixtures/NOTICE' )
+commit=$(git -C $root log -1 --format=%H -- . $reportonly) || { print -u2 -r -- "generate: no commit"; exit 2; }
 [[ -n $commit ]] || { print -u2 -r -- "generate: no commit"; exit 2; }
-dirty=$(git -C $root status --porcelain --untracked-files=no -- . ':!status/PROGRESS.md' | wc -l | tr -d ' ')
+dirty=$(git -C $root status --porcelain --untracked-files=no -- . ':!status/PROGRESS.md' ':!README.md' ':!docs' ':!LICENSE' ':!fixtures/NOTICE' | wc -l | tr -d ' ')
 out=${DGP_OUT:-$root/status/PROGRESS.md}
 
 EV=${DGP_EVALUATORS:-}
@@ -186,7 +188,7 @@ done < $work/rows.tsv
   print -r -- ""
   print -r -- "## Provenance"
   print -r -- ""
-  print -r -- "- measured source: commit \`$commit\` (the last commit touching anything but this report)$( (( dirty > 0 )) && print -r -- ", plus $dirty uncommitted tracked change(s)")"
+  print -r -- "- measured source: commit \`$commit\` (the last test-relevant commit; report-only commits excluded)$( (( dirty > 0 )) && print -r -- ", plus $dirty uncommitted tracked change(s)")"
   print -r -- "- gen: \`$(lockrev gen)\`"
   print -r -- "- gen-harness (evaluators): \`$(lockrev gen-harness)\`"
   print -r -- "- nixpkgs: \`$(lockrev nixpkgs)\`"

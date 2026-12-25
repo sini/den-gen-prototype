@@ -81,18 +81,21 @@ by hand.
 
 ## How to run
 
-The shortest example needs only Nix (2.18 or later) and git. It uses no credentials, no extra substituters and no lock
-change:
+### Quick: the example (no build)
 
 ```sh
 git clone https://github.com/sini/den-gen-prototype && cd den-gen-prototype
 nix --extra-experimental-features 'nix-command flakes' eval .#examples.igloo.summary --json
 ```
 
-It evaluates one host and one member through the core to a real NixOS system, and prints the host's values and their
-definition labels.
+This evaluates one host and one member through the core to a real NixOS system. It prints the host's values and
+their definition labels.
 
-The rest assumes flakes are enabled and runs from the checkout:
+- It builds nothing.
+- It needs no credentials, no extra substituters and no change to the lock.
+- Tested with Nix 2.36.0. An independent anonymous cold test ran it with Nix 2.35.6. No minimum version is promised.
+
+Other quick reads (these assume flakes are enabled):
 
 ```sh
 # the same fleet on the labels-k4 variant (Den today's label spelling)
@@ -100,23 +103,48 @@ nix eval .#examples.igloo-labels-k4.summary --json
 
 # one cell
 nix eval --json '.#cells.sites."den-core-isDen-functor"'
+```
 
-# regenerate status/PROGRESS.md: every cell, under all three evaluators
+### Optional: the full progress report (may compile two Nix implementations)
+
+```sh
 nix run .#progress
 ```
 
-**Cost.** The light example above (`nix eval .#examples.igloo.summary`) builds nothing. A cold `nix run .#progress`
-builds the three evaluators from the pinned gen-harness (`.#evaluators`). Lix and Determinate Nix at those pins may not
-be in cache.nixos.org, so a cold run may compile them.
+This regenerates `status/PROGRESS.md`. It runs every cell under three evaluators, built from the pinned gen-harness
+(`.#evaluators`): Nix 2.36.0, Lix 2.96.0 and Determinate Nix 3.24.3.
 
-`nix run .#progress` builds the three evaluators from the pinned gen-harness (`.#evaluators`). To use evaluators you
-already have, set `DGP_EVALUATORS` to a directory holding `nix/`, `lix/` and `determinate/`, each with `bin/nix` and
-`nix.conf`. The run fetches the pinned public inputs (Gen, gen-harness, nixpkgs, Den), and Den today's own test inputs
-for the v1 comparison.
+**Cold cost.**
+- Lix 2.96.0 and Determinate Nix 3.24.3 are not on cache.nixos.org, and this flake declares no `nixConfig`. On the
+  default substituters, a cold run therefore compiles both implementations from source.
+- Estimate, not measured: from tens of minutes to over an hour, depending on the machine.
 
-It exits 0 when every cell, control and seeded mutant reads as expected under all three evaluators, 1 when any reads
-otherwise, and 2 when anything could not be measured. The report it writes carries the commit, the input revisions
-and the evaluator versions, and nothing that varies between runs.
+To avoid compiling, choose one of these:
+
+- **Opt in to the projects' own caches.** These are the caches the pinned gen-harness's CI uses. Add them yourself
+  to your nix.conf (as a trusted user):
+
+  ```
+  extra-substituters = https://cache.lix.systems https://install.determinate.systems
+  extra-trusted-public-keys = cache.lix.systems:aBnZUw8zA7H35Cz2RyKFVs3H4PlGTLawyY5KRbvJR8o= cache.flakehub.com-3:hJuILl5sVK4iKm86JzgdXW12Y2Hwd5G07qKtHTOcDCM= cache.flakehub.com-4:Asi8qIv291s0aYLyH6IOnr5Kf6+OF14WVjkE6t3xMio=
+  ```
+
+  These values are quoted from gen-harness's `.github/workflows/evaluators.yml` at the pinned revision. Whether each
+  cache holds these exact builds was not checked here.
+- **Use evaluators you already have.** Set `DGP_EVALUATORS` to a directory holding `nix/`, `lix/` and `determinate/`,
+  each with `bin/nix` and `nix.conf`.
+
+**What the run fetches.** The pinned public inputs (Gen, gen-harness, nixpkgs, Den), and Den's own test inputs for
+the Den-today comparison.
+
+**Exit codes.**
+- 0: every cell, control and seeded mutant reads as expected under all three evaluators.
+- 1: any of them reads otherwise.
+- 2: anything could not be measured.
+
+**What the report records.** The measured source, the input revisions and the evaluator versions, and nothing that
+varies between runs. The measured source is the last test-relevant commit, so report-only commits (the report itself,
+README, docs, LICENSE, fixtures/NOTICE) do not change it. Regenerating at that commit gives the same report.
 
 ## License
 
