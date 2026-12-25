@@ -57,7 +57,8 @@
             pkgs.coreutils
             pkgs.gnugrep
           ];
-          text = ''exec zsh ${./status/generate} "$@"'';
+          # -f: read no startup files, so a system zshenv cannot reset PATH and drop the tools above
+          text = ''exec zsh -f ${./status/generate} "$@"'';
         };
       };
 

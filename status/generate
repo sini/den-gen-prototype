@@ -17,7 +17,7 @@ root=$PWD
 for f in flake.nix flake.lock harness/cells.nix harness/score.zsh status/contract.json; do
   [[ -f $root/$f ]] || { print -u2 -r -- "generate: $root/$f missing (run from the repository root)"; exit 2; }
 done
-git -C $root rev-parse --git-dir > /dev/null 2>&1 || { print -u2 -r -- "generate: $root is not a git checkout"; exit 2; }
+git -C $root rev-parse --git-dir > /dev/null || { print -u2 -r -- "generate: $root is not a git checkout"; exit 2; }
 commit=$(git -C $root rev-parse HEAD) || { print -u2 -r -- "generate: no commit"; exit 2; }
 dirty=$(git -C $root status --porcelain --untracked-files=no -- . ':!status/PROGRESS.md' | wc -l | tr -d ' ')
 out=${DGP_OUT:-$root/status/PROGRESS.md}
@@ -113,7 +113,7 @@ for ev in $fams; do
     neval $ev $O/gen/arm-published-registry.$t.json $O/gen/arm-published-registry.$t.err eval --json --override-input gen-aspects github:sini/gen-aspects/7377c13599e3d88e5725bfb3bc455945877bcefb "github:sini/gen-delivery/$rev?dir=ci#tests.published-registry.$t" --apply 'c: { inherit (c) expr expected; }' && rc=0 || rc=$?
     print -r -- $rc > $O/gen/arm-published-registry.$t.rc
   done
-  zsh $root/harness/score.zsh $O > $O/score.tsv && scorerc[$ev]=0 || scorerc[$ev]=$?
+  zsh -f $root/harness/score.zsh $O > $O/score.tsv && scorerc[$ev]=0 || scorerc[$ev]=$?
   print -u2 -r -- "generate: $ev score rc=${scorerc[$ev]} ($(wc -l < $O/score.tsv | tr -d ' ') readings)"
 done
 
