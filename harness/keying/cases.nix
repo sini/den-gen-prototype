@@ -11,6 +11,9 @@
 #   nested    igloo includes the battery AND tux's aspect includes the battery (a battery under a battery)
 #   twice     igloo includes the bare battery AND userAspects { users = [ "tux" ]; }
 #   hop       tux includes `hop` (plain) -> rdH2 (plain reader), rdE2 ({ user } reader), and hopP ({ user } part) -> rdH3 (plain reader)
+#   occ       occurrence multiplicity with EQUAL values: igloo includes eqA, eqB and eqW (eqW includes eqA), so eqA is ONE
+#             occurrence reached twice and eqB a DISTINCT occurrence with the same value; each member includes the plain
+#             eqM and the parametric eqP ({ user } part), so eqP has one occurrence per member, equal values
 # Also: a member `user`-class marker list `markL` (the `mergeable` freeform concatenates lists, so a duplicated module
 # shows as a repeated element); `tuxInlineStatic` (tux's inline nixos is a plain attrset); case `diag` (pools, the
 # per-scope `ports` contributions, markL, collideL, staticL); `mergeCells` (igloo declares two types.str options, strD
@@ -51,13 +54,19 @@ let
     homeManager = { ports, ... }: { seenHM = ports; };
     includes = [ "rd-${u}" "rdS" "rdE" ] ++ np.optionals (u == "tux") ([ "rdM" "defu" "optU" ]
       ++ np.optional (variant == "userTrans") "uawrapU" ++ np.optional (variant == "nested") core.batteries.user-aspects
-      ++ np.optional (variant == "hop") "hop");
+      ++ np.optional (variant == "hop") "hop") ++ np.optionals (variant == "occ") [ "eqM" "eqP" ];
   } // np.optionalAttrs (u == "tux") { pmem = "src-tux"; };
   aspects = {
     igloo = { ports = "h"; pall = "h";
       nixos = { ports, ... }: { seenHostInline = ports; collideL = [ "h" ]; collideU = "h"; };
       includes = [ "fwH" "optU" "rdD" ] ++ np.optional (lowering == "B") core.batteries.user-aspects
-        ++ np.optional (variant == "hostTrans") "uawrap" ++ np.optional (variant == "twice") "uaTux"; };
+        ++ np.optional (variant == "hostTrans") "uawrap" ++ np.optional (variant == "twice") "uaTux"
+        ++ np.optionals (variant == "occ") [ "eqA" "eqB" "eqW" ]; };
+    eqA.nixos = { ... }: { collideL = [ "eq" ]; };
+    eqB.nixos = { ... }: { collideL = [ "eq" ]; };
+    eqW.includes = [ "eqA" ];
+    eqM.nixos = { ... }: { collideL = [ "eqM" ]; };
+    eqP = { user, ... }: { nixos = { ... }: { collideL = [ "eqP" ]; }; };
     uawrap.includes = [ core.batteries.user-aspects ];
     uawrapU.includes = [ core.batteries.user-aspects ];
     uaTux = core.batteries.userAspects { users = [ "tux" ]; };
