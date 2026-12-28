@@ -6,8 +6,8 @@ EXPERIMENTAL feasibility prototype. This report claims no Phase 3 gate, no parit
 
 ## Provenance
 
-- measured source: commit `dc53eb8b4aecc54cf56311b9e6f549fbede2d346` (the last test-relevant commit; report-only commits excluded)
-- gen: `sini/gen be8c308e67ce1aa53d66e512d02ec15a72a234f5`
+- measured source: commit `e8b9a2105946cec2fef3bf299bfafa48cbb3eef0` (the last test-relevant commit; report-only commits excluded)
+- gen: `sini/gen 72667a9e327b1c577764a08e7d11eac731b12263`
 - gen-harness (evaluators): `sini/gen-harness edcdbe7f79ac9517d025317f2366126b762ac761`
 - nixpkgs: `NixOS/nixpkgs 64c08a7ca051951c8eae34e3e3cb1e202fe36786`
 - den (Den today, the comparison base): `denful/den 99d9c70be584bb6cbd9a7dddaab04a1ee18f4525`
@@ -17,29 +17,29 @@ EXPERIMENTAL feasibility prototype. This report claims no Phase 3 gate, no parit
 
 Gen members, through the gen input's own lock:
 
-- gen-algebra `b888e7ffec8566bb10aa236366489308e94e4b79`
-- gen-aspects `cdc8ba4a2663608ed64f79c8e0583b2a140f3614`
-- gen-assemble `a245d3c17dd0717bfd8e107e73548099edb7dffe`
-- gen-bind `f8ed9ec5f2c1045eb736b67785c9a4c2e7c868f0`
-- gen-class `18e83f7fa2b19a89a58cf38e7c76263b587943c3`
-- gen-delivery `35443220252812649e2e767b5c05e3bfad5a361e`
-- gen-dispatch `77a5d743f28effd014e881fbe5dd6d644e829ce8`
-- gen-graph `c6afd45df861c706edb541afeca32f927030404e`
-- gen-identity `a4704ab423b75b8bec4f36ae1a8eb92f6900f922`
-- gen-inspect `f904fe380d68f28a31c8eca2a7ced1e69f93bdbd`
-- gen-link `d011056afbaee3ac7c9b5907326b3cd6e5d79862`
-- gen-memo `8864661b0c21fcc01dde9690ed95aa2544bea48f`
-- gen-merge `f154f4e97d53cf702f6536734af4a6475eee1629`
-- gen-prelude `84e8374b1f61c1e2afc31d8259bc4d85a112286a`
-- gen-product `6ddc2b5edaff07840ae4baa928a2bb4caec3de04`
-- gen-program `7460d623fc95e7072391cff4c1eba381889b1c46`
-- gen-rules `6dffb4fcaafd2e9870e6fa75373dd4952328087e`
-- gen-schema `58964b577f0d1cd6d2771376ee1fc4bfb29b6319`
-- gen-scope `df0713b1bdba7e5c4015a3fe12712422963e834a`
-- gen-select `9a42650e4d61f0ca81c27626fd3cbefd4eed54dd`
-- gen-settings `ccf72263c42eb313519e4c2446fffa9b83de3784`
-- gen-types `efc319bf2fc5cbb16cf016fe7ee6a15f38ddf6b9`
-- gen-view `dd8dd683c37c2932037b88baff101509c1edebd3`
+- gen-algebra `feab8ca671b61e91435a7989eda7d3927a7e62aa`
+- gen-aspects `29abb43d3a90537f91c14735e2b06227b64296f5`
+- gen-assemble `adeab8cc18aa9cf1abe2093f43b1c5961f2d3cdb`
+- gen-bind `b085a4a645ee62381eb0bba436837e9c211c9544`
+- gen-class `48239d7821044a4defdcb740e245e2d82c4c0675`
+- gen-delivery `15764e8ccee520d9ce619b9eb1f14892dec37e53`
+- gen-dispatch `eadf4c650103ba2f9f8609bc31c5e911d8a2a94d`
+- gen-graph `375fc16ab3ca39a586862a72c2b44246ed97febb`
+- gen-identity `73dd804e96299fd143e16ed38aa92fce067c20bc`
+- gen-inspect `f46214329895b5f02838a8b48211a8b749e1abda`
+- gen-link `b335baf424c94783039fa17bf16f9525a7aa2d56`
+- gen-memo `b9d558aabff614f0f4515cecc92aecdb560b337e`
+- gen-merge `0fda6505d024eb066dcbf598619c6c5d13aab5d0`
+- gen-prelude `0358035eff1e8007dd38a8ee12b5659a9fcdbca6`
+- gen-product `8d9e2f2209e8b151b2e650f51f3844a747e80053`
+- gen-program `150c10a6bfb1697f0fb4f37a9204f0c0c87d8b5d`
+- gen-rules `46285f44ce98e771b0f60d67cc8bf2c6ba6aecd8`
+- gen-schema `de8fec3fa365e2fcd5db7b754fb218a5f6360f66`
+- gen-scope `55f056d057bad38c6df9a745ecbc057128870b76`
+- gen-select `11629419040cd2c48863d790b7d2420eda700ca8`
+- gen-settings `b0ab672f30b4c55daa8872ffe2ad67af8646df03`
+- gen-types `73b39efa942f065d00bb2e26670fe25ca31333c5`
+- gen-view `6db67dcf7f4b95a7f15b17764b2e2e1bf9a0fc0a`
 - import-tree `a164a12202f58eb67559bd33b5592f20660d9baf`
 
 ## Cells
@@ -48,9 +48,9 @@ Each reading shows nix/lix/determinate. A cell or control should read PASS; a se
 RED, which means the cell catches it. info rows are recorded, not judged. not-run: that evaluator refused
 the whole group before any cell ran (the group's `excluded` reading says why).
 
-- nix scorer exit: 0 (203 readings)
-- lix scorer exit: 0 (190 readings)
-- determinate scorer exit: 0 (203 readings)
+- nix scorer exit: 0 (214 readings)
+- lix scorer exit: 0 (201 readings)
+- determinate scorer exit: 0 (214 readings)
 
 ### keying (all as expected)
 
@@ -76,15 +76,21 @@ the whole group before any cell ran (the group's `excluded` reading says why).
 | `M2t_core_strDiffer_message_names_both@den-core` | cell | PASS/PASS/PASS |
 | `C1_twice_sameOrigin_oneCopy@den-core` | cell | PASS/PASS/PASS |
 | `C2_userTrans_markL_oneCopy@den-core` | cell | PASS/PASS/PASS |
-| `C3_userTrans_seenUC_x2_not_x1@den-core` | cell | PASS/PASS/PASS |
+| `C3_userTrans_pool_perOccurrence@den-core` | cell | PASS/PASS/PASS |
 | `C3b_nested_markL_oneCopy@den-core` | cell | PASS/PASS/PASS |
-| `C3c_nested_seenUC_x2_not_x1@den-core` | cell | PASS/PASS/PASS |
+| `C3c_nested_pool_perOccurrence@den-core` | cell | PASS/PASS/PASS |
+| `C1_twice_core_tuxContentOnce@den-core` | cell | PASS/PASS/PASS |
+| `C2_userTrans_core_markL_once@den-core` | cell | PASS/PASS/PASS |
+| `C3_userTrans_core_perOccurrence_seenUC_once@den-core` | cell | PASS/PASS/PASS |
+| `C3b_nested_core_markL_once@den-core` | cell | PASS/PASS/PASS |
+| `C3c_nested_core_perOccurrence_seenUC_once@den-core` | cell | PASS/PASS/PASS |
 | `C4a_none_A_control@den-core` | cell | PASS/PASS/PASS |
 | `C4b_none_B_control@den-core` | cell | PASS/PASS/PASS |
 | `C5_twice_twoMembers_twoCopies@den-core` | cell | PASS/PASS/PASS |
 | `C5b_twice_perContext_rdE_both_members@den-core` | cell | PASS/PASS/PASS |
-| `C7a_twice_occurrence_keeps_both_tux_routes@den-core` | cell | PASS/PASS/PASS |
-| `C7b_userTrans_pool_keeps_both_contributions@den-core` | cell | PASS/PASS/PASS |
+| `C7a_twice_routes_are_members_content_once@den-core` | cell | PASS/PASS/PASS |
+| `C7a_retired_twice_occurrence_keeps_both_tux_routes@den-core` | info | READ/READ/READ |
+| `C7b_userTrans_pool_perOccurrence@den-core` | cell | PASS/PASS/PASS |
 | `C8_twice_defs_name_producers@den-core` | cell | PASS/PASS/PASS |
 | `M1_listOf_concat_both_members@den-core` | cell | PASS/PASS/PASS |
 | `M1f_listOf_defs_name_both@den-core` | cell | PASS/PASS/PASS |
@@ -93,6 +99,8 @@ the whole group before any cell ran (the group's `excluded` reading says why).
 | `M3f_str_equal_defs_still_two_producers@den-core` | cell | PASS/PASS/PASS |
 | `M4f_twice_str_equal_dedup_keeps_producers@den-core` | cell | PASS/PASS/PASS |
 | `M5_twice_str_differ_still_refuses@den-core` | cell | PASS/PASS/PASS |
+| `O1_occ_sameOnce_distinctSurvive@den-core` | cell | PASS/PASS/PASS |
+| `L1_sibling_plain_include_binds_own_member_only@den-core` | cell | PASS/PASS/PASS |
 | `E1_functor_sameKey_files@keying-revert` | arm | RED/RED/RED |
 | `E2_functor_twoMembers_files@keying-revert` | arm | RED/RED/RED |
 | `E3_lambda_twoMembers_files@keying-revert` | control | PASS/PASS/PASS |
@@ -113,15 +121,16 @@ the whole group before any cell ran (the group's `excluded` reading says why).
 | `M2t_core_strDiffer_message_names_both@keying-revert` | arm | RED/RED/RED |
 | `C1_twice_sameOrigin_oneCopy@keying-revert` | arm | RED/RED/RED |
 | `C2_userTrans_markL_oneCopy@keying-revert` | arm | RED/RED/RED |
-| `C3_userTrans_seenUC_x2_not_x1@keying-revert` | arm | RED/RED/RED |
+| `C3_userTrans_pool_perOccurrence@keying-revert` | arm | RED/RED/RED |
 | `C3b_nested_markL_oneCopy@keying-revert` | arm | RED/RED/RED |
-| `C3c_nested_seenUC_x2_not_x1@keying-revert` | arm | RED/RED/RED |
+| `C3c_nested_pool_perOccurrence@keying-revert` | arm | RED/RED/RED |
 | `C4a_none_A_control@keying-revert` | control | PASS/PASS/PASS |
 | `C4b_none_B_control@keying-revert` | control | PASS/PASS/PASS |
 | `C5_twice_twoMembers_twoCopies@keying-revert` | control | PASS/PASS/PASS |
 | `C5b_twice_perContext_rdE_both_members@keying-revert` | control | PASS/PASS/PASS |
-| `C7a_twice_occurrence_keeps_both_tux_routes@keying-revert` | control | PASS/PASS/PASS |
-| `C7b_userTrans_pool_keeps_both_contributions@keying-revert` | control | PASS/PASS/PASS |
+| `C7a_twice_routes_are_members_content_once@keying-revert` | arm | RED/RED/RED |
+| `C7a_retired_twice_occurrence_keeps_both_tux_routes@keying-revert` | info | READ/READ/READ |
+| `C7b_userTrans_pool_perOccurrence@keying-revert` | control | PASS/PASS/PASS |
 | `C8_twice_defs_name_producers@keying-revert` | arm | RED/RED/RED |
 | `M1_listOf_concat_both_members@keying-revert` | control | PASS/PASS/PASS |
 | `M1f_listOf_defs_name_both@keying-revert` | arm | RED/RED/RED |
@@ -130,6 +139,8 @@ the whole group before any cell ran (the group's `excluded` reading says why).
 | `M3f_str_equal_defs_still_two_producers@keying-revert` | arm | RED/RED/RED |
 | `M4f_twice_str_equal_dedup_keeps_producers@keying-revert` | arm | RED/RED/RED |
 | `M5_twice_str_differ_still_refuses@keying-revert` | control | PASS/PASS/PASS |
+| `O1_occ_sameOnce_distinctSurvive@keying-revert` | control | PASS/PASS/PASS |
+| `L1_sibling_plain_include_binds_own_member_only@keying-revert` | control | PASS/PASS/PASS |
 | `C6_noLostContributions_none_A` | control | PASS/PASS/PASS |
 | `C6_noLostContributions_none_B` | control | PASS/PASS/PASS |
 | `C6_noLostContributions_twice` | control | PASS/PASS/PASS |
