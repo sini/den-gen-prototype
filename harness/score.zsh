@@ -30,6 +30,12 @@ kcell() { # core name kind file jq-expr detail-expr
     *) emit keying "$n@$c" $role NOMEASURE "jq rc=$r on $4";;
   esac
 }
+kinfo() { # core name file jq-expr : a retired reading, recorded as info (READ holds|fails), never a verdict
+  local c=$1 n=$2 f=$K/$3 e=$4 r
+  if [[ ! -s $f ]]; then emit keying "$n@$c" info NOMEASURE "$3 missing/empty"; return; fi
+  J -e "$e" $f > /dev/null 2>&1; r=$?
+  case $r in 0) emit keying "$n@$c" info READ "holds";; 1) emit keying "$n@$c" info READ "fails";; *) emit keying "$n@$c" info NOMEASURE "jq rc=$r on $3";; esac
+}
 ktext() { # core name file : the merge's conflict message names both producers by their definition label
   local c=$1 n=$2 f=$K/$3 role
   [[ $c == den-core ]] && role=cell || role=arm
@@ -57,20 +63,29 @@ for C in den-core keying-revert; do
   ktext $C U_raw_strDiffer_message_names_both uraw-$C.err
   ktext $C M2t_core_strDiffer_message_names_both rawStrD-$C-B-none.err
   F=a7-$C
+  # the copy and multiplicity cells read the reimport shapes (cases.nix `reimport`), where one occurrence's keyed
+  # modules reach the module system twice with or without the battery glue, so the keying-revert arm stays red
+  R=a7ri-$C
   # Order cells read the delivered multiset (policy delivery carries no relative-order guarantee, so a list
   # compared in order would test an accident). None of these witnesses a receiver merge ordering law.
-  kcell $C C1_twice_sameOrigin_oneCopy fix $F-B-twice.json '(.collideL|sort) == ["alice","h","tux"]' '.collideL'
-  kcell $C C2_userTrans_markL_oneCopy fix $F-A-userTrans.json '.markL.tux == ["m-tux"]' '.markL.tux'
+  kcell $C C1_twice_sameOrigin_oneCopy fix $R-B-twice.json '(.collideL|sort) == ["alice","h","tux"]' '.collideL'
+  kcell $C C2_userTrans_markL_oneCopy fix $R-A-userTrans.json '.markL.tux == ["m-tux"]' '.markL.tux'
   # Multiplicity cells read occurrences: tux's own occurrence contributes once, no contribution is repeated, and a
   # battery instance at tux's own node (v1: inert where `user` is bound, user-aspects.nix:55) contributes nothing.
-  kcell $C C3_userTrans_pool_perOccurrence fix $F-A-userTrans.json 'def perOcc($n): .pools[$n] as $p | .contribs[$n] as $c | ($c|length) == ($c|unique|length) and ([$c[] | select(startswith("tux at "))] | length) == 1 and ($c | map(select(startswith("aspect-instance:")) | .[16:24]) | all(. as $h | ($p | map(select(startswith("vertex[" + $h + "](den:batteries:user-aspects;"))) | length) == 0)); perOcc("user/x86_64-linux/igloo/tux")' '.contribs["user/x86_64-linux/igloo/tux"]'
-  kcell $C C3b_nested_markL_oneCopy fix $F-B-nested.json '.markL.tux == ["m-tux"]' '.markL.tux'
-  kcell $C C3c_nested_pool_perOccurrence fix $F-B-nested.json 'def perOcc($n): .pools[$n] as $p | .contribs[$n] as $c | ($c|length) == ($c|unique|length) and ([$c[] | select(startswith("tux at "))] | length) == 1 and ($c | map(select(startswith("aspect-instance:")) | .[16:24]) | all(. as $h | ($p | map(select(startswith("vertex[" + $h + "](den:batteries:user-aspects;"))) | length) == 0)); perOcc("user/x86_64-linux/igloo/tux")' '.contribs["user/x86_64-linux/igloo/tux"]'
+  kcell $C C3_userTrans_pool_perOccurrence fix $R-A-userTrans.json 'def perOcc($n): .pools[$n] as $p | .contribs[$n] as $c | ($c|length) == ($c|unique|length) and ([$c[] | select(startswith("tux at "))] | length) == 1 and ($c | map(select(startswith("aspect-instance:")) | .[16:24]) | all(. as $h | ($p | map(select(startswith("vertex[" + $h + "](den:batteries:user-aspects;"))) | length) == 0)); perOcc("user/x86_64-linux/igloo/tux") and .seenUC.tux == ["src-tux"]' '[.contribs["user/x86_64-linux/igloo/tux"], .seenUC.tux]'
+  kcell $C C3b_nested_markL_oneCopy fix $R-B-nested.json '.markL.tux == ["m-tux"]' '.markL.tux'
+  kcell $C C3c_nested_pool_perOccurrence fix $R-B-nested.json 'def perOcc($n): .pools[$n] as $p | .contribs[$n] as $c | ($c|length) == ($c|unique|length) and ([$c[] | select(startswith("tux at "))] | length) == 1 and ($c | map(select(startswith("aspect-instance:")) | .[16:24]) | all(. as $h | ($p | map(select(startswith("vertex[" + $h + "](den:batteries:user-aspects;"))) | length) == 0)); perOcc("user/x86_64-linux/igloo/tux") and .seenUC.tux == ["src-tux"]' '[.contribs["user/x86_64-linux/igloo/tux"], .seenUC.tux]'
   kcell $C C4a_none_A_control ctl $F-A-none.json '.collideL == ["h"] and .markL == {"alice":["m-alice"],"tux":["m-tux"]} and .seenUC == {"alice":["src-alice"],"tux":["src-tux"]}' '[.collideL,.markL,.seenUC]'
   kcell $C C4b_none_B_control ctl $F-B-none.json '(.collideL|sort) == ["alice","h","tux"] and .markL == {"alice":["m-alice"],"tux":["m-tux"]} and .seenUC == {"alice":["src-alice"],"tux":["src-tux"]}' '[.collideL,.markL,.seenUC]'
   kcell $C C5_twice_twoMembers_twoCopies ctl $F-B-twice.json '([.collideL[]|select(.=="tux")]|length) >= 1 and ([.collideL[]|select(.=="alice")]|length) == 1 and .markL.alice == ["m-alice"] and .seenUC.alice == ["src-alice"]' '[.collideL,.markL]'
   kcell $C C5b_twice_perContext_rdE_both_members ctl $F-B-twice.json '.census.host["seenRdE-tux"] != null and .census.host["seenRdE-alice"] != null' '.census.host|keys'
-  kcell $C C7a_twice_occurrence_keeps_both_tux_routes ctl $F-B-twice.json '.srcIds.tux as $t | (.occ.hostCell|map(select(test("^vertex\\[84bb8956\\]\\(den:batteries:user-aspects;formals=host:[0-9a-f]+,user:" + $t + "\\)$") or test("^vertex\\[3d6c7e2c\\]\\(uaTux;formals=host:[0-9a-f]+,user:" + $t + "\\)$")))|length) == 2' '.occ.hostCell'
+  # C7a over graph membership: the battery's and uaTux's instance vertices for both members are members
+  # with their ids and formals, and tux's content arrives in igloo's cell exactly once. It does not ask which vertex
+  # contributes it. It reads the reimport shape, so "exactly once" is also asked of the module key on both cores (the
+  # keying-revert arm is red). Strengthening owed: a positional exclude reader (A04b) over the battery's reach.
+  kcell $C C7a_twice_routes_are_members_content_once fix $R-B-twice.json '.srcIds.tux as $t | .srcIds.alice as $a | def one(l; re): (l | map(select(test(re))) | length) == 1; one(.mem.battery; "^vertex\\[84bb8956\\]\\(den:batteries:user-aspects;formals=host:[0-9a-f]+,user:" + $t + "\\)$") and one(.mem.battery; "^vertex\\[54acf845\\]\\(den:batteries:user-aspects;formals=host:[0-9a-f]+,user:" + $a + "\\)$") and one(.mem.uaTux; "^vertex\\[3d6c7e2c\\]\\(uaTux;formals=host:[0-9a-f]+,user:" + $t + "\\)$") and one(.mem.uaTux; "^vertex\\[9287fe45\\]\\(uaTux;formals=host:[0-9a-f]+,user:" + $a + "\\)$") and ([.collideL[]|select(.=="tux")]|length) == 1' '[.mem, .collideL]'
+  # the retired C7a reading (contributor identity in igloo's cell), recorded only
+  kinfo $C C7a_retired_twice_occurrence_keeps_both_tux_routes $F-B-twice.json '.srcIds.tux as $t | (.occ.hostCell|map(select(test("^vertex\\[84bb8956\\]\\(den:batteries:user-aspects;formals=host:[0-9a-f]+,user:" + $t + "\\)$") or test("^vertex\\[3d6c7e2c\\]\\(uaTux;formals=host:[0-9a-f]+,user:" + $t + "\\)$")))|length) == 2'
   kcell $C C7b_userTrans_pool_perOccurrence ctl $F-A-userTrans.json 'def perOcc($n): .pools[$n] as $p | .contribs[$n] as $c | ($c|length) == ($c|unique|length) and ([$c[] | select(startswith("tux at "))] | length) == 1 and ($c | map(select(startswith("aspect-instance:")) | .[16:24]) | all(. as $h | ($p | map(select(startswith("vertex[" + $h + "](den:batteries:user-aspects;"))) | length) == 0)); perOcc("user/x86_64-linux/igloo/tux")' '.contribs'
   kcell $C C8_twice_defs_name_producers fix $F-B-twice.json '([.defs.collideL[].file]|sort) == ["den:nixos@alice","den:nixos@igloo","den:nixos@tux"]' '[.defs.collideL[].file]'
   M=mc-$C

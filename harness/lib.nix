@@ -51,7 +51,7 @@ rec {
   # An INSTRUMENTED copy of a core: one extra export, `__probe`, inserted before the core's own result attributes.
   # It is the only difference, asserted: the anchor must occur exactly once, and stripping the inserted line gives
   # the core's text back byte for byte.
-  probeLine = "  __probe = { inherit memberships routes elementsAt; occ = projected.occurrenceIds; deliveredMods = delivered; contribs = lib.genAttrs scopes (s: map (k: k.where) (if channelsDecl ? ports then contributionsOf s \"ports\" else [ ])); eids = builtins.mapAttrs (_: n: n.elementIds) projected.nodes; instancesV = instances.vertices; instantiatesI = instances.instantiates; nodeIdOf = facts.nodeIdOf; };\n";
+  probeLine = "  __probe = { inherit memberships routes elementsAt lowered; occ = projected.occurrenceIds; deliveredMods = delivered; contribs = lib.genAttrs scopes (s: map (k: k.where) (if channelsDecl ? ports then contributionsOf s \"ports\" else [ ])); eids = builtins.mapAttrs (_: n: n.elementIds) projected.nodes; instancesV = instances.vertices; instantiatesI = instances.instantiates; nodeIdOf = facts.nodeIdOf; };\n";
   instrument =
     name: corePath:
     let

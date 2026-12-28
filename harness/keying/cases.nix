@@ -19,7 +19,7 @@
 # per-scope `ports` contributions, markL, collideL, staticL); `mergeCells` (igloo declares two types.str options, strD
 # and strE; each member writes strD = "src-<u>" (differing) and strE = "same" (equal)); case `a7` (diag plus the
 # definitionsWithLocations files on igloo, and a census of every distinct contribution).
-{ h, corePath, lowering, case, variant ? "none", tuxInlineStatic ? false, mergeCells ? false }:
+{ h, corePath, lowering, case, variant ? "none", tuxInlineStatic ? false, mergeCells ? false, reimport ? false }:
 let
   r = h.r;
   np = h.np;
@@ -44,7 +44,13 @@ let
   # a light stand-in for home-manager's NixOS module: home-manager.users.<u> is a submodule evaluation
   hmStub = { lib, ... }: { options.home-manager.users = lib.mkOption { default = { };
     type = lib.types.attrsOf (lib.types.submoduleWith { modules = [ { config._module.freeformType = lib.types.lazyAttrsOf lib.types.raw; } ]; }); }; };
-  hostsDecl.${sys}.igloo = { instantiate = lightInst; users = { tux = { }; alice = { }; }; };
+  # reimport: igloo's evaluation receives tux's lowered (keyed) nixos module, and tux's lowered `user` module at tux's
+  # own nested user evaluation (den.fwd."user@<tux>"), a second time beside what the core delivers. One occurrence's
+  # module then reaches the module system twice without any battery copy; the module key must keep one copy. The second
+  # delivery is injected here through the probe's `lowered`: on Gen 72667a9e no core path repeats a keyed module
+  # without the glue (Gen deduplicates the occurrence, refuses a duplicate route and delivers forwarded content once).
+  reimportMods = [ p.lowered.tux.nixos { den.fwd."user@${memN "tux"}" = p.lowered.tux.user; } ];
+  hostsDecl.${sys}.igloo = { instantiate = if reimport then (a: lightInst (a // { modules = a.modules ++ reimportMods; })) else lightInst; users = { tux = { }; alice = { }; }; };
   homesDecl = _: { };
   users = [ "tux" "alice" ];
   userAspect = u: {
@@ -194,6 +200,9 @@ let
       defs = { collideL = filesVals "collideL"; }
         // np.optionalAttrs mergeCells { strD = filesVals "strD"; strE = filesVals "strE"; };
       # occurrence evidence (the projection's own record), independent of the module system's key dedup
+      # graph membership: the instance vertices of the battery and of uaTux, by id and formals (whoever contributes)
+      mem = let ids = builtins.attrNames p.instancesV; inst = n: map vname (builtins.filter (x: builtins.elem (p.nodeIdOf.${n} or "absent") (p.instantiatesI.${x} or [ ])) ids); in
+        { battery = inst "den:batteries:user-aspects"; uaTux = inst "uaTux"; };
       occ = { hostCell = map vname p.occ.${hostN}."den:own:nixos"; tuxCells = builtins.mapAttrs (_: map vname) p.occ.${memN "tux"};
         deliveredToIgloo = builtins.length p.deliveredMods.nixos.${hostN}; };
       merged = np.optionalAttrs mergeCells { strD = tryV hc.strD; strE = tryV hc.strE; };

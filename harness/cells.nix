@@ -57,6 +57,18 @@ let
           };
         }) kSpecs
       )
+      # the same shapes with one occurrence's keyed modules delivered a second time (cases.nix `reimport`)
+      // merge (
+        map (s: {
+          "a7ri-${c}-${b.elemAt s 0}-${b.elemAt s 1}" = K {
+            inherit h corePath;
+            lowering = b.elemAt s 0;
+            case = "a7";
+            variant = b.elemAt s 1;
+            reimport = true;
+          };
+        }) [ [ "B" "twice" ] [ "A" "userTrans" ] [ "B" "nested" ] ]
+      )
       // merge (
         map (va: {
           "mc-${c}-B-${va}" = K {
