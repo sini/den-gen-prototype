@@ -3,7 +3,7 @@
 
   inputs = {
     # Gen, at the tip of its main branch. Every Gen library reaches this repository through the hub's own lock.
-    gen.url = "github:sini/gen/be8c308e67ce1aa53d66e512d02ec15a72a234f5";
+    gen.url = "github:sini/gen/72667a9e327b1c577764a08e7d11eac731b12263";
     # The CI harness Gen's own ci is locked to; it supplies the three pinned evaluators (Nix, Lix, Determinate).
     gen-harness.url = "github:sini/gen-harness/edcdbe7f79ac9517d025317f2366126b762ac761";
     # nixpkgs: the revision Den's v1 ci template locks (its `lib` and `nixos/lib/eval-config.nix` are used).
