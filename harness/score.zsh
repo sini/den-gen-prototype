@@ -77,6 +77,10 @@ for C in den-core keying-revert; do
   kcell $C M3f_str_equal_defs_still_two_producers fix $M-B-none.json '.defs.strE == [{"file":"den:nixos@tux","value":"same"},{"file":"den:nixos@alice","value":"same"}]' '.defs.strE'
   kcell $C M4f_twice_str_equal_dedup_keeps_producers fix $M-B-twice.json '.defs.strE == [{"file":"den:nixos@tux","value":"same"},{"file":"den:nixos@alice","value":"same"}]' '.defs.strE'
   kcell $C M5_twice_str_differ_still_refuses ctl $M-B-twice.json '.merged.strD == "REFUSED (throw)"' '.merged'
+  # sibling leak (A05c): tux's plain includes, reached through the battery at igloo, bind to tux only. One hop (defu ->
+  # parU, a { host, user } part) and two (hop -> rdE2, a { user } reader) must carry tux's marks and never alice's.
+  # The presence half keeps the cell from passing on content that never arrived.
+  kcell $C L1_sibling_plain_include_binds_own_member_only ctl $F-B-hop.json '.census.host["par-tux"] != null and .census.host["seenRdE2-tux"] != null and .census.host["par-alice"] == null and .census.host["seenRdE2-alice"] == null' '[.census.host|keys[]|select(test("^par-|^seenRdE2-"))]'
 done
 kcross C6_noLostContributions_none_A A-none
 kcross C6_noLostContributions_none_B B-none

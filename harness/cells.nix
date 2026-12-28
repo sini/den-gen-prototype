@@ -27,6 +27,7 @@ let
     [ "B" "twice" ]
     [ "A" "userTrans" ]
     [ "B" "nested" ]
+    [ "B" "hop" ]
   ];
   keying = merge (
     np.mapAttrsToList (
