@@ -61,8 +61,6 @@
 #   route with the ensureEntry placeholder (v1 batteries/os-user.nix:34-67), and den.batteries.define-user (v1
 #   batteries/define-user.nix) as an ordinary aspect (PART account, PART battery). Every member is a scope (a node);
 #   the HM receiver set (A2) is unchanged.
-# USER-ASPECTS battery 'cand4-ua2' (battery gaps) = cand4-ua with the battery's instance carrying a
-#   plain member aspect's own body, so its includes resolve in that member's context.
 # USER-ASPECTS battery 'cand4-ua' = cand4 + v1's explicit opt-in
 #   den.batteries.user-aspects as an ordinary aspect the host includes (PART battery); no route, key or sink changed.
 # CONSOLIDATION 'cand4' = f1c (line A: cand3 -> f1i -> f1d -> f1h -> f1p -> f1c)
@@ -593,9 +591,7 @@ let
   # aspect: at the host it fans over the host's members (the `user` coordinates the host contains) and includes each
   # member's own aspect there, so the host's existing own-class and os routes carry that content. `host` is required,
   # so it does not fire at a standalone home (v1 :83-84); `users` narrows it to the named members (v1's functor form).
-  # A plain member aspect is not an instance, so an include of it would resolve its parametric includes at the host over
-  # every member; the battery's instance therefore IS that member's (lowered) aspect, whose includes are then children of
-  # an instance bound to that member. A parametric member aspect is included by name: gen-aspects instantiates it there.
+  # Gen resolves a named include at the reaching member binding, including through plain aspects.
   # v1 batteries/define-user.nix: the account (name, home, isNormalUser on NixOS; :27-60, only on a nixos or darwin
   # host, never at a standalone home) and HM's identity (home.username, home.homeDirectory; :73-76 in a user scope,
   # :79-87 at a standalone home). Natively an ordinary aspect. Its `{ host, user }` part states the account in the
@@ -607,7 +603,6 @@ let
   lowered = lowerClassClosures (withBatteries aspects);
   userAspectsFor = users: { host, user, ... }:
     if !(aspects ? ${user.name} && (users == null || builtins.elem user.name users)) then { }
-    else if builtins.isAttrs lowered.${user.name} then lowered.${user.name}
     else { includes = [ user.name ]; };
   homeDirOf = system: u: if lib.hasSuffix "darwin" system then "/Users/${u}" else "/home/${u}";
   batteryAspects = {
