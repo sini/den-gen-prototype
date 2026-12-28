@@ -25,8 +25,9 @@ kcell() { # core name kind file jq-expr detail-expr
   if [[ ! -s $f ]]; then emit keying "$n@$c" $role NOMEASURE "${4} missing/empty"; return; fi
   J -e "$e" $f > /dev/null 2>&1; r=$?
   case $r in
-    0) [[ $role == arm ]] && emit keying "$n@$c" arm GREEN "holds on the mutant" || emit keying "$n@$c" $role PASS "";;
-    1) [[ $role == arm ]] && emit keying "$n@$c" arm RED "$(J -c "$6" $f 2>&1 | cut -c1-200)" || emit keying "$n@$c" $role FAIL "$(J -c "$6" $f 2>&1 | cut -c1-200)";;
+    # if/else, not `A && emit || emit`: emit's counter (( x++ )) returns 1 when x was 0, which fired the || arm too
+    0) if [[ $role == arm ]]; then emit keying "$n@$c" arm GREEN "holds on the mutant"; else emit keying "$n@$c" $role PASS ""; fi;;
+    1) if [[ $role == arm ]]; then emit keying "$n@$c" arm RED "$(J -c "$6" $f 2>&1 | cut -c1-200)"; else emit keying "$n@$c" $role FAIL "$(J -c "$6" $f 2>&1 | cut -c1-200)"; fi;;
     *) emit keying "$n@$c" $role NOMEASURE "jq rc=$r on $4";;
   esac
 }
@@ -42,10 +43,10 @@ ktext() { # core name file : the merge's conflict message names both producers b
   if [[ ! -s $f ]]; then emit keying "$n@$c" $role NOMEASURE "$3 missing/empty"; return; fi
   if ! grep -q 'conflicting definition values' $f; then emit keying "$n@$c" $role NOMEASURE "no conflict message in $3"; return; fi
   if grep -q "In \`den:nixos@tux'" $f && grep -q "In \`den:nixos@alice'" $f; then
-    [[ $role == arm ]] && emit keying "$n@$c" arm GREEN "holds on the mutant" || emit keying "$n@$c" cell PASS ""
+    if [[ $role == arm ]]; then emit keying "$n@$c" arm GREEN "holds on the mutant"; else emit keying "$n@$c" cell PASS ""; fi
   else
     local got; got=$(grep -o "In \`[^']*'" $f | sort | uniq -c | tr -s ' \n' ' ')
-    [[ $role == arm ]] && emit keying "$n@$c" arm RED "$got" || emit keying "$n@$c" cell FAIL "$got"
+    if [[ $role == arm ]]; then emit keying "$n@$c" arm RED "$got"; else emit keying "$n@$c" cell FAIL "$got"; fi
   fi
 }
 kcross() { # name stem : no lost contribution between the keying-revert arm (base) and den-core
@@ -75,12 +76,23 @@ for C in den-core keying-revert; do
   kcell $C C3_userTrans_pool_perOccurrence fix $R-A-userTrans.json 'def perOcc($n): .pools[$n] as $p | .contribs[$n] as $c | ($c|length) == ($c|unique|length) and ([$c[] | select(startswith("tux at "))] | length) == 1 and ($c | map(select(startswith("aspect-instance:")) | .[16:24]) | all(. as $h | ($p | map(select(startswith("vertex[" + $h + "](den:batteries:user-aspects;"))) | length) == 0)); perOcc("user/x86_64-linux/igloo/tux") and .seenUC.tux == ["src-tux"]' '[.contribs["user/x86_64-linux/igloo/tux"], .seenUC.tux]'
   kcell $C C3b_nested_markL_oneCopy fix $R-B-nested.json '.markL.tux == ["m-tux"]' '.markL.tux'
   kcell $C C3c_nested_pool_perOccurrence fix $R-B-nested.json 'def perOcc($n): .pools[$n] as $p | .contribs[$n] as $c | ($c|length) == ($c|unique|length) and ([$c[] | select(startswith("tux at "))] | length) == 1 and ($c | map(select(startswith("aspect-instance:")) | .[16:24]) | all(. as $h | ($p | map(select(startswith("vertex[" + $h + "](den:batteries:user-aspects;"))) | length) == 0)); perOcc("user/x86_64-linux/igloo/tux") and .seenUC.tux == ["src-tux"]' '[.contribs["user/x86_64-linux/igloo/tux"], .seenUC.tux]'
+  # the same exactly-once readings on the core's OWN shapes (a7, no reimport): the reimport copy alone would supply one
+  # m-tux / src-tux whether or not the core delivered any. Cells on den-core only; their red arm is a
+  # delivery-loss mutant, and the keying arms stay the a7ri readings above.
+  if [[ $C == den-core ]]; then
+    kcell $C C1_twice_core_tuxContentOnce cell $F-B-twice.json '([.collideL[]|select(.=="tux")]|length) == 1' '.collideL'
+    kcell $C C2_userTrans_core_markL_once cell $F-A-userTrans.json '.markL.tux == ["m-tux"]' '.markL.tux'
+    kcell $C C3_userTrans_core_perOccurrence_seenUC_once cell $F-A-userTrans.json 'def perOcc($n): .pools[$n] as $p | .contribs[$n] as $c | ($c|length) == ($c|unique|length) and ([$c[] | select(startswith("tux at "))] | length) == 1 and ($c | map(select(startswith("aspect-instance:")) | .[16:24]) | all(. as $h | ($p | map(select(startswith("vertex[" + $h + "](den:batteries:user-aspects;"))) | length) == 0)); perOcc("user/x86_64-linux/igloo/tux") and .seenUC.tux == ["src-tux"]' '[.contribs["user/x86_64-linux/igloo/tux"], .seenUC.tux]'
+    kcell $C C3b_nested_core_markL_once cell $F-B-nested.json '.markL.tux == ["m-tux"]' '.markL.tux'
+    kcell $C C3c_nested_core_perOccurrence_seenUC_once cell $F-B-nested.json 'def perOcc($n): .pools[$n] as $p | .contribs[$n] as $c | ($c|length) == ($c|unique|length) and ([$c[] | select(startswith("tux at "))] | length) == 1 and ($c | map(select(startswith("aspect-instance:")) | .[16:24]) | all(. as $h | ($p | map(select(startswith("vertex[" + $h + "](den:batteries:user-aspects;"))) | length) == 0)); perOcc("user/x86_64-linux/igloo/tux") and .seenUC.tux == ["src-tux"]' '[.contribs["user/x86_64-linux/igloo/tux"], .seenUC.tux]'
+  fi
   kcell $C C4a_none_A_control ctl $F-A-none.json '.collideL == ["h"] and .markL == {"alice":["m-alice"],"tux":["m-tux"]} and .seenUC == {"alice":["src-alice"],"tux":["src-tux"]}' '[.collideL,.markL,.seenUC]'
   kcell $C C4b_none_B_control ctl $F-B-none.json '(.collideL|sort) == ["alice","h","tux"] and .markL == {"alice":["m-alice"],"tux":["m-tux"]} and .seenUC == {"alice":["src-alice"],"tux":["src-tux"]}' '[.collideL,.markL,.seenUC]'
   kcell $C C5_twice_twoMembers_twoCopies ctl $F-B-twice.json '([.collideL[]|select(.=="tux")]|length) >= 1 and ([.collideL[]|select(.=="alice")]|length) == 1 and .markL.alice == ["m-alice"] and .seenUC.alice == ["src-alice"]' '[.collideL,.markL]'
   kcell $C C5b_twice_perContext_rdE_both_members ctl $F-B-twice.json '.census.host["seenRdE-tux"] != null and .census.host["seenRdE-alice"] != null' '.census.host|keys'
-  # C7a over graph membership: the battery's and uaTux's instance vertices for both members are members
-  # with their ids and formals, and tux's content arrives in igloo's cell exactly once. It does not ask which vertex
+  # C7a over instance-graph membership: an instance vertex of the battery and of uaTux exists for
+  # each member with its id and formals (existence in the global instance graph, not membership of igloo's reach)
+  # and tux's content arrives in igloo's cell exactly once. It does not ask which vertex
   # contributes it. It reads the reimport shape, so "exactly once" is also asked of the module key on both cores (the
   # keying-revert arm is red). Strengthening owed: a positional exclude reader (A04b) over the battery's reach.
   kcell $C C7a_twice_routes_are_members_content_once fix $R-B-twice.json '.srcIds.tux as $t | .srcIds.alice as $a | def one(l; re): (l | map(select(test(re))) | length) == 1; one(.mem.battery; "^vertex\\[84bb8956\\]\\(den:batteries:user-aspects;formals=host:[0-9a-f]+,user:" + $t + "\\)$") and one(.mem.battery; "^vertex\\[54acf845\\]\\(den:batteries:user-aspects;formals=host:[0-9a-f]+,user:" + $a + "\\)$") and one(.mem.uaTux; "^vertex\\[3d6c7e2c\\]\\(uaTux;formals=host:[0-9a-f]+,user:" + $t + "\\)$") and one(.mem.uaTux; "^vertex\\[9287fe45\\]\\(uaTux;formals=host:[0-9a-f]+,user:" + $a + "\\)$") and ([.collideL[]|select(.=="tux")]|length) == 1' '[.mem, .collideL]'
@@ -150,9 +162,9 @@ for cell in isDen closure denMod denModX f2 resolve attrArgs attrCyc fromOf fire
 done
 for form in functor lambda; do
   s=$(oc den-core-shape-$form)
-  [[ $s == NOMEASURE* ]] && emit sites "shape-$form" control NOMEASURE "$s" || {
+  if [[ $s == NOMEASURE* ]]; then emit sites "shape-$form" control NOMEASURE "$s"; else
     if [[ $form == functor ]]; then want='"builtinsIsFunction":false,"hasFunctor":true,"isAttrs":true'; else want='"builtinsIsFunction":true,"hasFunctor":false,"isAttrs":false'; fi
-    [[ $s == *$want* ]] && emit sites "shape-$form" control PASS "$s" || emit sites "shape-$form" control FAIL "$s"; }
+    if [[ $s == *$want* ]]; then emit sites "shape-$form" control PASS "$s"; else emit sites "shape-$form" control FAIL "$s"; fi; fi
 done
 
 # ---- labels (K4 and O03a cells on a real nixosSystem) ----
@@ -187,7 +199,9 @@ for case in channel nchannel control settings nsettings provides deep; do
 done
 for case in settings nsettings; do
   t=k4raw-$c-$case
-  [[ -s $LD/$t.rc ]] && { [[ $(< $LD/$t.rc) == 0 ]] && emit labels "k4-$case-uncaught" cell PASS "" || emit labels "k4-$case-uncaught" cell FAIL "rc $(< $LD/$t.rc)"; } || emit labels "k4-$case-uncaught" cell NOMEASURE "no rc"
+  if [[ ! -s $LD/$t.rc ]]; then emit labels "k4-$case-uncaught" cell NOMEASURE "no rc"
+  elif [[ $(< $LD/$t.rc) == 0 ]]; then emit labels "k4-$case-uncaught" cell PASS ""
+  else emit labels "k4-$case-uncaught" cell FAIL "rc $(< $LD/$t.rc)"; fi
 done
 lcell k4-channel@k4-seed arm k4-k4-seed-channel channel "$CH"
 lcell k4-nchannel@k4-seed arm k4-k4-seed-nchannel channel "$CH"
