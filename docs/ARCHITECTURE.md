@@ -39,7 +39,7 @@ terminals and outputs. Gen is a set of composable libraries, not a service that 
 
 In this repository the kernel is `core/kernel.nix`, with the other files of `core/` and `batteries/`. It imports the
 Gen hub's libraries and nixpkgs `lib` as arguments. `entry.nix` is the surface a configuration imports. Together the
-code is about 15,500 lines, far over the target above; that is known and not solved. `core/den-core.nix` is the earlier
+code is about 22,300 lines after `nixfmt`, far over the target above; that is known and not solved. `core/den-core.nix` is the earlier
 prototype core of about 820 lines; its cells are kept.
 
 ## What the core does
@@ -132,6 +132,19 @@ whatever they hold (a changed copy that kept its name, the same declaration of a
 them meet at one entity the first reached stays, and nothing says so. An entity that reached one of them has that one. The way out is a name of its own (`den.aspects.b // { name = "bb"; }`) or another provider prefix. `core/same.nix`
 decides it, `harness/kernel/same.nix` and `harness/twins/same.nix` show it.
 
+What a call of an aspect gives is known by the aspect and what it was called with (`core/occurrence.nix`). Equal calls are
+one thing, listed or brought by a policy, and an exclude of one takes its equals. A text says what it says, whatever store
+object it stands for; but in delivery two calls are one only where they stand for the same store objects, and otherwise
+both arrive, so none that a content needs is lost. A call with an argument that Gen's identity cannot read, a function or
+an entity, is one of its own.
+
+### One settled graph
+
+Policies can create scopes, place hosts and give users, so the core reads twice: a first graph finds what they create, and
+one settled graph holds all of it, for every host. What was read of a host in the first is taken over, unless a policy
+brings something that may ask for a user it gave, or the two graphs do not read one tree: an exclude that a policy hands
+over is known only after the first, and puts an aspect behind a condition for everybody who holds it.
+
 ### Guest identity and demand
 
 A guest without an explicit identity occupies one position under its parent, named by its kind and name.
@@ -149,11 +162,14 @@ a class or slot stays dormant until that content is read.
 
 ## Where the prototype stands against this design
 
-`core/kernel.nix` implements excludes on a host, a kind or the root, and `hasAspect`. An exclude or a position it does
-not support yet is refused by name. Open items:
+`core/kernel.nix` implements excludes by position and `hasAspect`. An exclude or a position it does not support yet is
+refused by name. Open items:
 
-- **Cost.** With hosts placed by policies, the cost still grows with the number of hosts. A repair is built and being
-  merged.
+- **Cost.** A further host costs the same however many there are, also where policies place them. A further policy costs
+  more than in Den. An exclude that a policy hands over with a host, a home or a scope makes the core read every host's
+  place twice (`sameTree`).
+- **Two engines.** The core settles itself which policies and excludes stand (`core/decide.nix`). Gen's own settlement is
+  meant to take that over.
 - **Size.** The kernel is far over its target.
 - **Coverage.** It does not pass all of Den's test suite; see the README.
 - **Label spelling** and **functor-of-functor values** are open in the earlier core (`core/den-core.nix`): it labels a

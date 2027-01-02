@@ -32,34 +32,80 @@ another.
 
 ## Where it stands
 
-These are my own counts, with the Gen pin in `flake.lock` (hub `4683344e`, gen-aspects `6a17c217`). Nobody else has
-reproduced them, and nobody has given this version an independent reading.
+These are my own counts, with the Gen pin in `flake.lock` (hub `4683344e`). Den here is denful/den at `9b466200`.
+Nobody else has reproduced them.
 
-- **Den's own test suite:** 2,963 of 4,099 cells pass on Nix, read on 2 January 2027 on this core's code. The code here
-  is four small commits after that count.
-- **Size:** about 15,500 lines over all code files of the core and its batteries. That is known to be too much.
-- **Cost:** with hosts placed by policies, the cost still grows with the number of hosts. A repair is built and being
-  merged.
-- **Two real configurations:** a standalone home, exactly as published, and one NixOS host, with small workarounds,
-  give Den's result except for list order.
+- **Den's own test suite:** 2,933 of its 3,987 cells pass on Nix, read on 2 January 2027 on this core's code, with
+  every cell of the inventory read once (`harness/suite/inventory/`).
+- **Three evaluators:** the cells of `harness/kernel/keys.nix` and the programs of `harness/fleet/` read the same on Nix,
+  Lix and Determinate Nix. I counted Den's suite on Nix alone.
+- **Two real configurations:** a standalone home, exactly as published, and one NixOS host give Den's result except for
+  list order. The host runs with small changes to its configuration; one of them is that it lists the two batteries by
+  which it takes what its users write for it. I compare it with the Den that it pins.
+- **Size:** about 22,300 lines after `nixfmt` over the core, its batteries and the entry, without the earlier core. That is
+  known to be far too much.
+- **Cost:** what one more host costs no longer grows with the number of hosts, where hosts are placed by policies. One
+  more policy still costs more than in Den, from 1.5 times for one that includes to 7 times for one that binds a name or
+  excludes. If a policy hands over a host, a home or a scope with an exclude of its own, every host's place is read twice:
+  31 % more work (thunks) for the names of 64 hosts. I expect that to go when Gen settles the policies.
 
-**Known faults and limits:**
+**Excludes and `hasAspect` are in this core.** An exclude acts below the place it is written at: on a host, a home, a
+user, a kind or the root, for the entity and all it contains; on a role, for what is reached through that role. What
+another route brings stays. `hasAspect` answers from the same graph that delivers.
 
-- Many of Den's cells fail or are refused. `harness/open.json` names some of the missing pieces; it is not a complete
-  list. Differences kept on purpose are in `harness/accepted.json` and `harness/membership/surface.json`.
-- Some unsupported forms are refused by name, mostly excludes on a role, a user or an aspect written in place.
-- A cell that reads another value than Den's, with no error, is possible and some are known.
-- `examples.entry` does not evaluate: a class written in a namespace reads back wrapped.
-- A class that an aspect declares for itself is not known, and nothing says so.
-- An exclude that names the result of a call takes nothing, and nothing says so.
-- An exclude of an aspect does not take its nested aspect when that is named `settings`, nor an edited copy of a nested
-  aspect, and nothing says so.
+**Five cells of Den's suite read otherwise on purpose.** `hasAspect` says whether an aspect is in the entity's graph, not
+whether content lands at the host, so an aspect that a user lists is there for his host. `host.hasAspect.forClass` asks
+the other question.
+
+- `hasaspect-lands-in-class.test-end-state-p4-user-includes`, `-p5-user-at-host`, `-p6-nested-host-key` and
+  `-p9-schema-user-includes`
+- `hasaspect-lands-in-class-cases.test-end-state-registry-form-unchanged-finalized-query-agrees`
+
+Other differences kept on purpose are in `harness/accepted.json` and `harness/membership/surface.json`, and beside Den's
+answer in `harness/kernel/keys/answers.json` (`core` and `den`).
+
+**Known faults that say nothing.** The configuration evaluates, and something is missing or wrong:
+
+- A user whom a policy gives because of another user that a policy gave is missing, with what he brings the host.
+- A policy that gives a user and also brings a policy that gives one loses the second user.
+- A user given by a policy that stands at another user alone has no home.
+- What `den.default` brings through two policies is in no user's home.
+- An exclude inside an aspect that is handed over with a host's record has no effect.
+- An exclude that a given user's own aspect says takes effect in his home, and not in what his host gets from him.
+- An exclude that a policy says inside a role does not reach what stands beside that role. Den's does.
+- `hasAspect` is false for a changed copy of an aspect, whose content is there, as soon as another host excludes the
+  original.
+- A plain function of the configuration that gives a named aspect, listed twice with texts that differ only in their store
+  dependency, arrives once, and the dependency can be lost. So it is in Den.
+- The optional argument of a class module never sees a name that a policy gives; a required one does.
+- A function inside a function of a declared aspect, where a host has several jobs, can arrive for one job alone.
+- A class module of a job that was opened with a changed host reads the old record.
+- A declared host that no policy placed, beside placed ones, is still heard by whoever collects attributes.
+
+**Known faults that stop.** Den serves these, and here they end in an error:
+
+- A class module at a user cannot take a name that a policy gives at that user: "attribute missing".
+- A declared user's policy that gives a user from a name given there recurses where hosts ask `hasAspect`.
+- A host that a policy invents by copying a declared record without its `id_hash` stops the evaluation.
+- An aspect made of two functions, with a class written with `mkMerge`, can stop with "attribute 'host' missing".
+- `provides.<name>` with a class that an aspect or a namespace declares for itself.
+- A policy that brings itself is refused in some programs that Den serves.
+- An exclude of a policy written in a host's `excludes` is refused by name, and so are other forms it does not support
+  yet.
+
+**How often a thing arrives:**
+
+- Two equal calls of an aspect arrive once. Where their texts stand for different store objects both arrive, so that no
+  dependency is lost; Den delivers one.
+- Two equal calls with a package as argument both arrive; in Den one does.
 - List order is not promised; contents are.
-- `meta.handleWith` is removed and refused by name.
-- The earlier core (`core/den-core.nix`) labels definitions `den:<class>@<path>`, and a functor of a functor passes
-  silently at several sites there.
 
-`status/PROGRESS.md` was generated for an older source, whose core was `core/den-core.nix`. Read it for that core only.
+These lists are what I know of, not all there is: many of Den's cells fail or are refused, and `harness/open.json` names
+some of the missing pieces. `meta.handleWith` is removed and refused by name.
+
+`core/den-core.nix` is the earlier, smaller prototype core. It labels definitions `den:<class>@<path>`, and a functor of
+a functor passes silently at several sites there. `status/PROGRESS.md` was generated for a source with that core: read it
+for that core only.
 
 ## How to run
 
