@@ -34,7 +34,9 @@ EV=${DGP_EVALUATORS:-}
 if [[ -z $EV ]]; then
   EV=$(nix --extra-experimental-features "nix-command flakes" build --no-link --print-out-paths "$root#evaluators") || { print -u2 -r -- "generate: could not build .#evaluators"; exit 2; }
 fi
-fams=(nix lix determinate)
+# DGP_FAMILIES (e.g. "nix") runs a subset while iterating: it scores and prints the score files, and writes no report,
+# because the report is a three-evaluator statement
+fams=(${(s: :)${DGP_FAMILIES:-nix lix determinate}})
 for ev in $fams; do
   [[ -x $EV/$ev/bin/nix && -r $EV/$ev/nix.conf ]] || { print -u2 -r -- "generate: evaluator $ev missing under $EV"; exit 2; }
 done
@@ -125,6 +127,12 @@ for ev in $fams; do
   print -u2 -r -- "generate: $ev score rc=${scorerc[$ev]} ($(wc -l < $O/score.tsv | tr -d ' ') readings)"
 done
 
+if [[ -n ${DGP_FAMILIES:-} ]]; then
+  worst=0
+  for ev in $fams; do print -r -- "$work/$ev/score.tsv rc=${scorerc[$ev]}"; (( scorerc[$ev] > worst )) && worst=${scorerc[$ev]}; done
+  exit $worst
+fi
+
 # ---- render ----
 lockrev() { jq -r --arg n $1 '.nodes[.nodes[.root].inputs[$n]].locked | "\(.owner)/\(.repo) \(.rev)"' $root/flake.lock }
 genmembers() {
@@ -141,7 +149,7 @@ verdict() { # group name -> "<nix>/<lix>/<det>"
 }
 # a group is green when every evaluator's scorer read every one of its readings as expected
 typeset -A ggreen
-for g in keying sites labels v1 gen; do
+for g in kinds delivery attributes fleet acceptance keying sites labels v1 gen; do
   ok=1
   for ev in $fams; do
     awk -F'\t' -v g=$g '$1==g && $3=="excluded" {x=1} $1==g {n++; if (!(($3=="arm" && $4=="RED") || (($3=="cell" || $3=="control") && $4=="PASS") || ($3=="info" && $4=="READ") || ($3=="excluded" && $4=="NOT-EVALUABLE"))) bad=1} END{exit (bad || n==0)}' $work/$ev/score.tsv || ok=0
@@ -207,7 +215,7 @@ done < $work/rows.tsv
   print -r -- ""
   for ev in $fams; do print -r -- "- $ev scorer exit: ${scorerc[$ev]} ($(wc -l < $work/$ev/score.tsv | tr -d ' ') readings)"; done
   print -r -- ""
-  for g in keying sites labels v1 gen; do
+  for g in kinds delivery attributes fleet acceptance keying sites labels v1 gen; do
     ex=(); for ev in $fams; do awk -F'\t' -v g=$g '$1==g && $3=="excluded" {f=1} END{exit !f}' $work/$ev/score.tsv && ex+=( $ev ); done
     print -r -- "### $g ($([[ ${ggreen[$g]} == 1 ]] && print -r -- "all as expected" || print -r -- "NOT all as expected")$( (( $#ex )) && print -r -- "; not evaluable under ${(j:, :)ex}"))"
     print -r -- ""

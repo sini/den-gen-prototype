@@ -1,0 +1,7 @@
+--- a/core/policy-pipes.nix
++++ b/core/policy-pipes.nix
+@@ -85,3 +85,3 @@
+           # Beside a stage that makes a value, none keeps its origin.
+-          if builtins.all (s: builtins.elem s.__pipeStage [ "filter" "expose" "withProvenance" ]) stages then sent
++          if builtins.all (s: builtins.elem s.__pipeStage [ "filter" "expose" "withProvenance" "append" ]) stages then sent
+           else map (x: removeAttrs x [ "origin" ]) sent;

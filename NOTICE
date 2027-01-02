@@ -1,0 +1,24 @@
+# Third-party code
+
+This repository is MIT licensed (`LICENSE`), except for the parts below, which follow other projects.
+
+## Den (Apache License 2.0)
+
+Den, https://github.com/denful/den, by its contributors. License text: `fixtures/LICENSE-den`. Den ships no NOTICE file.
+Revisions used: `614dec5e4a8633adbc248d909e771a4c097b2380` and `99d9c70be584bb6cbd9a7dddaab04a1ee18f4525`.
+
+These are adapted from Den's source and have been changed here:
+
+- `den-lib.nix` and `entry.nix`: each section names the Den file it follows.
+- `core/kinds.nix`, `core/policy-api.nix`, `core/conditions.nix`, `core/den-kinds.nix`: parts follow Den's entity
+  types, policy effects, conditions and host records.
+- `batteries/` and `core/batteries.nix`: re-implementations of Den's batteries, following Den's names, behaviour,
+  messages and in places its code.
+- `harness/` (the Den-today twins, the kernel, twin, battery, membership and policy cells) and `fixtures/`: Den test
+  modules, several of them written after Den's own tests and templates (`templates/ci`, `templates/noflake`).
+- `examples/`: configurations in the shape of Den's templates.
+
+## Gen (MIT License)
+
+`core/terminal.nix` and the `terminalOf` copies in `harness/` are adapted from Gen's `flakeModules/default.nix`
+(https://github.com/sini/gen, `be8c308e`). Gen's copyright and permission notice is in `LICENSE`.

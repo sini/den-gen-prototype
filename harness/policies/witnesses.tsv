@@ -1,0 +1,95 @@
+# program	the one right answer	ground
+u-role-excludes	["x-has-yes", "x-n"]	an exclude acts below its place
+u-role-excludes-turned	["x-has-yes", "x-n"]	an exclude acts below its place
+u-role-excludes-both	["x-has-yes", "x-n"]	an exclude acts below its place
+u-role-excludes-other-road	["x-has-yes", "x-n"]	an exclude acts below its place
+u-role-excludes-policy	["x-has-yes", "x-n"]	an exclude acts below its place
+s1j-role-excludes	["x-has-yes", "x-n"]	an exclude acts below its place
+gq-role-excludes	["x-has-yes", "x-n"]	an exclude acts below its place
+gq-role-excludes-turned	["x-has-yes", "x-n"]	an exclude acts below its place
+u-role-excludes-own	["x-has-no"]	an exclude acts below its place
+gq-role-excludes-own	["x-has-no"]	an exclude acts below its place
+u-role-excludes-deep	["x-has-no", "x-other"]	an exclude acts below its place
+u-role-excludes-policy-own	["x-has-no", "x-other"]	an exclude acts below its place
+u-host-excludes	["x-has-no", "x-other"]	an exclude acts below its place
+u-whole-reads	["x-has-no", "x-igloo"]	one application, to the closed scope
+u-whole-reads-late	["x-has-no", "x-there"]	one application, to the closed scope
+u-whole-reads-late-turned	["x-has-no", "x-there"]	one application, to the closed scope
+u-whole-user-reads-hosts	["x-has-no", "x-there"]	one application, to the closed scope
+u-whole-named-reads-late	["x-1", "x-has-no"]	one application, to the closed scope
+u-dots-binds	["x-1", "x-has-no"]	one application, to the closed scope
+u-whole-excludes-other	["x-1", "x-has-no"]	one application, to the closed scope
+u-whole-includes	["x-has-yes", "x-n"]	one application, to the closed scope
+u-whole-opens	["x-has-no", "x-job-j"]	one application, to the closed scope
+u-whole-binds	refused: takes its whole context	one application, to the closed scope
+u-whole-binds-unread	refused: takes its whole context	one application, to the closed scope
+u-whole-named-binds	refused: takes its whole context	one application, to the closed scope
+u-whole-binds-unless	refused: takes its whole context	one application, to the closed scope
+u-whole-excludes-giver	refused: takes its whole context	one application, to the closed scope
+u-whole-includes-giver	refused: through late dispatch	one application, to the closed scope
+s1w-binds	refused: takes its whole context	one application, to the closed scope
+s1w-binds-unless	refused: takes its whole context	one application, to the closed scope
+s1w-two-bind	refused: takes its whole context	one application, to the closed scope
+u-kept-by-itself	refused: takes its whole context	C4 falls with the one-application rule; s is never served
+u-published-less	refused: names fewer	a published header that names fewer than the body takes
+s1w-dots	["x-r-1"]	one application, to the closed scope
+s1w-reads-host	["x-igloo"]	one application, to the closed scope
+s1w-reads-late	["x-there"]	one application, to the closed scope
+s1w-user-reads-hosts	["x-there"]	one application, to the closed scope
+u-to-user	["x-amy-team-amy", "x-has-no", "x-tux-team-tux"]	C1
+gq-to-user	["x-amy-team-amy", "x-has-no", "x-tux-team-tux"]	C1
+u-to-user-one	["x-has-no", "x-tux-t"]	C1
+u-opens-itself	["x-has-no", "x-job", "x-other"]	C3
+gq-opens-itself	["x-has-no", "x-job", "x-other"]	C3
+u-aspect-excluded-broken	["x-has-no", "x-other"]	C2: the body is not run
+u-above-excluded-broken	["x-has-no", "x-other"]	C2: the body is not run
+gq-aspect-excluded-broken	["x-has-no", "x-other"]	C2: the body is not run
+u-kind-excluded-broken	refused: an exclude of a policy is not supported yet	C2: the surface is refused by name before the unit is asked
+u-ring-and-unrelated	{"o": "served"}	C5; d hangs on the ring and is not served
+u-waiting-under-ring	refused: self-dependent policy cut	C6
+u-ladder	["x-12", "x-has-no"]	25 calls: counted beside
+u-ten-optional	["x-11", "x-has-no"]	a stated maximum
+u-listed-twice	{"s": ["host", "tux"]}	B5
+u-declared-user	{"s-amy": ["amy"], "s-tux": ["from-one", "from-two", "tux"]}	B6
+u-unlike-openers	refused: two different records	unlike records of one scope
+u-broken-neighbour	["x-1", "x-has-no"]	laziness
+s1j-joint	["x-has-no", "x-other"]	the joint decision
+s1j-joint-turned	["x-has-no", "x-other"]	the joint decision
+s1j-joint-broken	["x-has-no", "x-other"]	the joint decision
+s1j-joint-withdrawn	["x-has-yes", "x-n", "x-other"]	the joint decision
+s1j-late	["x-has-yes", "x-n"]	the joint decision
+s1j-routes	["x-has-no"]	the joint decision
+s1j-routes-control	["x-has-yes", "x-n", "x-rx"]	the joint decision
+s1j-opens-nearest	["x-has-no", "x-near"]	a visible difference from Den
+gt3-levels	["x-amy-host", "x-tux-user"]	a visible difference from Den
+s1j-two-openers	["x-has-no", "x-job"]	openers join
+s1j-opener-excluded	["x-has-no", "x-other"]	
+s1j-twice-near-cut	["x-has-no", "x-job"]	
+s1j-twice-listed	["x-has-no", "x-r"]	
+s1j-opens	["x-has-no", "x-j-x"]	
+s1j-opens-waits	["x-has-no", "x-w-j"]	
+s1j-opener-excludes	["x-has-no", "x-job"]	
+s1j-below-excludes	["x-has-no", "x-job", "x-r"]	
+s1j-second-kind	["x-has-no", "x-r"]	
+s1j-second-kind-names	["x-audited", "x-has-no"]	
+gq-host-class	["x-class-nixos", "x-has-no"]	
+gt-header-only	["x-dev"]	
+s1n-header-only	["x-dev"]	
+s1n-all-wait	["x-n"]	the joint decision
+s1n-bare	["x-bare"]	the joint decision
+s1n-cut-by-name	["x-other"]	the joint decision
+s1n-cut-by-name-control	["x-1", "x-other"]	the joint decision
+s1n-cut-chain	["x-other"]	the joint decision
+s1n-cut-itself	refused: self-dependent policy cut	the joint decision
+s1n-cut-plain	[]	the joint decision
+s1n-cut-plain-optional	["x-got-0"]	the joint decision
+s1n-cut-role	["x-other"]	the joint decision
+s1n-header-default	["x-other", "x-present"]	the joint decision
+s1n-ladder	["x-v"]	the joint decision
+s1n-levels	[]	the joint decision
+s1n-levels-host	[]	the joint decision
+s1n-twice-unequal	refused: is bound more than once	the joint decision
+u-waiting-under-ring-user	{"s-amy": "REFUSED", "s-tux": "REFUSED"}	C6, at the user's own place
+u-waiting-under-ring-control	{"s-amy": ["o", "w"], "s-tux": ["o", "w"]}	C6
+u-view-withdrawn	["x-has-no"]	a view that is not there gives nothing
+u-view-withdrawn-turned	["x-has-no"]	a view that is not there gives nothing

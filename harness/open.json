@@ -1,0 +1,16 @@
+{
+ "about": "Cells that do not read as Den yet, by regular expression, with the missing piece. score.py prints them as OPEN, and as CLOSED when one passes.",
+ "open": {
+  "policy-include-pair-below-registrant.test-anon-pair-included-twice": "Repeated inline policy fires twice. A difference from Den, not resolved. See harness/v1/slotmatrix.md.",
+  "late-include.test-nested-return": "gen-rules received intersects named formals. Den also hands the user to args@{host,...}.",
+  "deadbugs.issue-694-pr4.test-late-nested-include-at-host--to-hosts--n[012]": "Same named-formals context gap at a provided policy",
+  "c5.pipe-scope.test-pipe-expose-collect-system-level": "expose to a system scope",
+  "(c5.pipe-broadcast.test-broadcast-config-thunk-user|docs-attributes.test-config-thunk-user-exposed|typed-quirks.test-cross-host-config-dependent-checked)": "a nested pipe producer needs its own full configuration",
+  "known-limit-dispatch-time-exclude-effect\\.test-tree-position-sibling-static": "the sibling stays once the positional cut is available",
+  "batteries.extended-(forward|reversed)(-darwin)?-hostFan": "host-aspects: policy effect `spawn`",
+  "batteries.routes-.*-attributes": "user-attributes: a user's values read by its host on the host's request",
+  "batteries.routes-.*-(hjem|maid)": "hjem and maid: nested user environments besides Home Manager",
+  "batteries.routes-.*-scope": "flake-scope: policy effect `resolve`",
+  "batteries.(routes-.*|standard-(forward|reversed))-wsl": "wsl: the host's `wsl` class"
+ }
+}

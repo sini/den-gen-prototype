@@ -1,0 +1,134 @@
+{
+  "about": "Each cell beside its Den-today twin (harness/v1/membership.nix, denful/den 614dec5e). `differs` lists every place the two readings part, as path: [Den today, here]; compare.py fails on one that is not listed and on one listed that does not occur. An empty list means the same reading.",
+  "ruling": "hasAspect is membership in the entity's subgraph, with or without class content, and a contained user's aspect counts for its host. Den today answers for content delivered to the entity's primary class.",
+  "cells": {
+    "one": {
+      "differs": {
+        "host.editor": [
+          false,
+          true
+        ]
+      },
+      "why": "tux holds editor; its content stays in tux's home"
+    },
+    "siblings": {
+      "differs": {
+        "igloo.editor": [
+          false,
+          true
+        ],
+        "tux.hosts": [
+          false,
+          true
+        ],
+        "alice.hosts": [
+          false,
+          true
+        ]
+      },
+      "why": "the same, asked by the host and by each of its users"
+    },
+    "shapes": {
+      "differs": {
+        "host.inner": [
+          false,
+          true
+        ]
+      },
+      "why": "an aspect with no content at all is in the graph"
+    },
+    "xNone": {
+      "differs": {}
+    },
+    "xHost": {
+      "differs": {}
+    },
+    "xDecl": {
+      "differs": {}
+    },
+    "xKind": {
+      "differs": {}
+    },
+    "xRoot": {
+      "differs": {}
+    },
+    "delivery": {
+      "differs": {
+        "host.roleB": [
+          [],
+          [
+            "nixos",
+            "any"
+          ]
+        ],
+        "user.userRole": [
+          [],
+          [
+            "homeManager",
+            "any"
+          ]
+        ]
+      },
+      "why": "Den counts a role only through the first route by which the content arrived, so its answer changes with the order of the includes (twin deliveryOrder); here every route counts, and order decides nothing (point 3)"
+    },
+    "tree": {
+      "differs": {}
+    },
+    "example": {
+      "differs": {}
+    },
+    "xForms": {
+      "differs": {}
+    },
+    "xFunction": {
+      "differs": {}
+    },
+    "xGlobal": {
+      "differs": {}
+    },
+    "xFilter": {
+      "differs": {}
+    },
+    "xSubstitute": {
+      "differs": {}
+    },
+    "refs": {
+      "differs": {}
+    },
+    "registry": {
+      "differs": {}
+    },
+    "deliveryProvided": {
+      "differs": {}
+    },
+    "xElsewhere": {
+      "differs": {
+        "has.iceberg": [
+          false,
+          "refused"
+        ]
+      },
+      "why": "open: Den applies the exclude to what that role includes; here the entity that reaches it is refused by name until the walk exists. Its content is refused too, which the comparison lists as only one side"
+    },
+    "xNamesNothing": {
+      "differs": {}
+    }
+  },
+  "no_twin": {
+    "pending": "Den today has no pending answer",
+    "pendingExcluded": "the same",
+    "closed": "a gen-aspects guard, which Den today does not have",
+    "home": "not written",
+    "xHome": "not written",
+    "xGives": "not written"
+  },
+  "owed": {
+    "about": "what Den answers and the core refuses by name or cannot say; Den's reading from the twins `owed` and `loopAttribute`",
+    "meta.handleWith exclude/substitute/filterBy on a role": "applied to what the role includes",
+    "excludes on a role": "applied",
+    "excludes on a user, its declaration or the user kind": "applied to that user alone",
+    "policy.when with hasAspect": "decided within the walk",
+    "an attribute from another host's configuration that chooses an include": "built for a constant; `infinite recursion encountered`, without a name, for hasAspect"
+  },
+  "strings": "Den refuses a string in hasAspect, on an aspect's and on a kind's `excludes`; on a host's declaration it ignores one in silence. Here it is refused in all of them (twin `strings`)"
+}

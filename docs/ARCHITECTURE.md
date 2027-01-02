@@ -34,9 +34,28 @@ terminals and outputs. Gen is a set of composable libraries, not a service that 
 - If a responsibility cannot be expressed through Gen within the bound, it is named with its reason. The kernel does
   not grow silently.
 
-In this repository the kernel is `core/den-core.nix`, a single function of about 820 lines. It imports nothing: the
-Gen libraries and nixpkgs `lib` arrive as arguments (`harness/lib.nix`), so the same file runs against whatever Gen
-revision the flake pins.
+In this repository the kernel is `core/kernel.nix`, with the other files of `core/` and `batteries/`. It imports the
+Gen hub's libraries and nixpkgs `lib` as arguments. `entry.nix` is the surface a configuration imports. Together the
+code is about 15,000 lines, far over the target above; that is known and not solved. `core/den-core.nix` is the earlier
+prototype core of about 820 lines; its cells are kept.
+
+## What the core does
+
+One graph per fleet: entities (`core/kinds.nix`) and aspects (gen-aspects) are nodes, containment and `includes` are
+edges. In the order of `core/kernel.nix`:
+
+1. **Declarations** are read raw: settings, classes and attributes.
+2. **Entities** come from the registries: hosts, homes, users and declared kinds.
+3. **Batteries, Den's own aspects and policy rows** are loaded; raw aspects are rewritten before they are loaded, without
+   reading an aspect's value to decide what to load.
+4. **The instance relation** says what each entity includes: what it reaches, what it accepts from its users, what it
+   gives, what is excluded, and what `hasAspect` answers.
+5. **Delivery** projects that graph per entity into class modules; content that crosses to another entity is a declared
+   route or forward.
+6. **Realization** hands each entity's modules to the module system once, and publishes outputs.
+
+Rules the code keeps: the names of a record's attributes must not need the graph (only values such as `hasAspect` and
+`settings` may), and nothing that builds the projection may read a policy's effects.
 
 ## One graph
 
@@ -77,7 +96,10 @@ revision the flake pins.
   are kept, and content is not copied per user.
 - **Instantiation order is a stable layer order.** When several instantiate specs publish the same output path on
   one system, Den keeps one and warns. An entity's own authored instantiation outranks a policy's re-instantiation of
-  the same entity.
+  the same entity. Here one application of a policy, reached on several ways, asks once and is built from the outermost place. Of
+  distinct claims the place that holds the others is built, with what they have, and elsewhere the last stands; both warn. That is
+  an interim until such claims are joined (`contested`, core/kernel.nix). What a policy returns without building anything (`instantiate = _: { … }`) is no claim: such
+  fields are put together, and one field given twice is refused.
 - **User-record demand is scope-local and lazy.** A user record's fields are validated in the scope that consumes
   them, with ordinary named errors. Fleet-wide validation is an explicit inspection, run only when asked for.
   - This differs from v1 on purpose: an invalid record no longer refuses outputs that never read the invalid field.
@@ -88,25 +110,40 @@ revision the flake pins.
 - **Entry and release are separate gates.** A release requires parity with nixpkgs. Parity with Den today is open, and this
   prototype claims neither gate.
 
-## Designed, not implemented in this prototype
+## When two things that policies bring are one
 
-- **One lazy graph for build, hasAspect and positional excludes.** The design under way serves the build, hasAspect
-  queries and positional excludes from one lazy graph, using existing Gen functions. It is not implemented in
-  `core/den-core.nix`.
-- **Positional excludes.** These are an approved design. They are NOT implemented in `core/den-core.nix`, which
-  has no exclude support, and no cell in this repository exercises them.
-- **hasAspect.** `core/den-core.nix` has no hasAspect reader, and no cell here exercises one.
-  - A prototype that reads hasAspect with its own reader is a comparison baseline only, to be replaced by the
-    unified-graph reading. It is not this architecture.
-  - The shared-graph hasAspect proof is a separate experiment, not accepted core.
+The declaration is the identity: the provider prefix and the path a policy or an aspect is declared at, and the name it bears. One
+declaration arrives once at each entity, by however many roads; a policy written in place is known by its place. Another path, prefix
+or name is another one, and both arrive. No content and no function is compared, so two values of one origin, path and name are one
+whatever they hold (a changed copy that kept its name, the same declaration of a second evaluation): where two of
+them meet at one entity the first reached stays, and nothing says so. An entity that reached one of them has that one. The way out is a name of its own (`den.aspects.b // { name = "bb"; }`) or another provider prefix. `core/same.nix`
+decides it, `harness/kernel/same.nix` and `harness/twins/same.nix` show it.
+
+### Guest identity and demand
+
+A guest without an explicit identity occupies one position under its parent, named by its kind and name.
+A creator is a policy declaration and an item in its firing. Reaching that item along two paths still gives
+one creator. When two creators meet at one position, the kernel compares their records only when the position
+is read. Equal inert records join their contributions. Different records or closures raise an error naming
+the creators. Item numbers start at zero.
+
+An explicit `id_hash` declares that records bearing it are one. The first record reached stays and the kernel
+does not compare their contents. Omit the hash to use the position rule, or give distinct identities distinct hashes.
+
+A guest's aspect may declare policies and provide content to others. Reading its head is necessary to discover
+those effects. A throw in the whole aspect stops its own parent while a sibling host still serves. A throw in
+a class or slot stays dormant until that content is read.
 
 ## Where the prototype stands against this design
 
-`status/PROGRESS.md` is generated from this repository's own cells and is the only status claim the repository
-makes. The README lists what is and is not shown. Open design items:
+`core/kernel.nix` implements excludes on a host, a kind or the root, and `hasAspect`. An exclude or a position it does
+not support yet is refused by name. Open items:
 
-- **Label spelling.** `core/den-core.nix` labels a definition `den:<class>@<path>`. The separate variant
-  `core/variants/labels-k4.nix` labels it as Den today does (`<class>@<path>`), and the Den-today comparison cells check that
-  variant against Den today. The two cores are not merged. Which spelling the kernel adopts is an open decision.
-- **Functor-of-functor values.** In `core/den-core.nix`, a functor whose value is itself a functor passes through
-  silently at the seven `isFunction` sites other than the class key.
+- **Cost.** A fleet whose hosts are placed by policies costs more than Den today and grows faster than linearly in the
+  number of hosts. Repair is next.
+- **Size.** The kernel is far over its target.
+- **Coverage.** It does not pass all of Den's test suite; see the README.
+- **Label spelling** and **functor-of-functor values** are open in the earlier core (`core/den-core.nix`): it labels a
+  definition `den:<class>@<path>` where Den today writes `<class>@<path>`.
+- Hosts whose policies query one another through registry closures in a ring meet the evaluator's own infinite
+  recursion, as in Den.

@@ -116,10 +116,10 @@ let
     base = builtins.length (builtins.attrNames core.realized);
     struct = {
       inherit srcIds;
-      occurrenceIds = builtins.mapAttrs (_: builtins.mapAttrs (_: map vname)) p.occ;
+      instanceIds = builtins.mapAttrs (_: builtins.mapAttrs (_: map vname)) p.occ;
       elementIds = builtins.mapAttrs (_: builtins.mapAttrs (_: map vname)) p.eids;
       pools = builtins.mapAttrs (_: map vname) p.elementsAt;
-      routesIntoHost = map (rt: "${rt.name} <- ${rt.from.node} ${rt.from.class} ${if builtins.isAttrs rt.from.select then vname rt.from.select.occurrence.id else rt.from.select}") p.routes.nixos.${hostN};
+      routesIntoHost = map (rt: "${rt.name} <- ${rt.from.node} ${rt.from.class} ${if builtins.isAttrs rt.from.select then vname rt.from.select.instance.id else rt.from.select}") p.routes.nixos.${hostN};
     };
     own = pick ([ "seenFwH" "seenHostInline" ] ++ map (u: "seenInline-${u}") users ++ map (u: "seenRd-${u}") users)
       // { userClass = np.genAttrs users (u: (uc u).seenUC or "absent"); hmEval = np.genAttrs users (u: (hm u).seenHM or "absent"); };

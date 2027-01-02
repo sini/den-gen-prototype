@@ -1,0 +1,87 @@
+{
+  "test-end-state-p1-host-includes": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-end-state-p2-host-provides-to-users": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-end-state-p3-host-provides-tux": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-end-state-p4-user-includes": [
+    "mark-base"
+  ],
+  "test-end-state-p5-user-at-host": [
+    "mark-base"
+  ],
+  "test-end-state-p6-nested-host-key": [
+    "mark-base"
+  ],
+  "test-end-state-p7-host-includes-tux-host-aspects": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-end-state-p8-default-includes": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-end-state-p9-schema-user-includes": [
+    "mark-base"
+  ],
+  "test-end-state-r-admits-deny": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-end-state-r-aimed-provide": [
+    "mark-aimed-pingu",
+    "mark-aimed-tux",
+    "mark-base"
+  ],
+  "test-home-mainmodule-matches": [
+    "mark-base"
+  ],
+  "test-transition-p1-host-includes": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-transition-p2-host-provides-to-users": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-transition-p3-host-provides-tux": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-transition-p4-user-includes": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-transition-p5-user-at-host": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-transition-p6-nested-host-key": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-transition-p7-host-includes-tux-host-aspects": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-transition-p8-default-includes": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-transition-p9-schema-user-includes": [
+    "mark-base",
+    "mark-x"
+  ],
+  "test-transition-r-aimed-provide": [
+    "mark-aimed-pingu",
+    "mark-aimed-tux",
+    "mark-base"
+  ]
+}

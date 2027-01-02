@@ -282,6 +282,7 @@ let
       // homeUserSuppliers;
     containment = lib.listToAttrs (map (e: { name = e; value = { parent = null; key = entities.${e}.kind; identity = entId e; marked = false; bindings = { }; }; }) ents)
       // lib.mapAttrs (m: r: { parent = r.host; key = "user"; identity = entId m; marked = false; bindings = { }; }) memberships // homeUserContainment;
+    cuts = { };
   } (lib.genAttrs ents (e: { sources = { ${entities.${e}.kind} = entId e; } // homeUserSource e; members = memberIds e; })
     // lib.mapAttrs (m: r: { sources = { host = entId r.host; user = entId m; }; members = memberIds m; }) memberships);
   # PART delivery
@@ -514,7 +515,7 @@ let
         { order ? [ 0 ], importsAt ? [ ], name ? "own", site ? "own" }:
         projected: node: class: root:
         let
-          cell = projected.occurrenceIds.${node}.${ownKey class} or [ ];
+          cell = projected.instanceIds.${node}.${ownKey class} or [ ];
           seq = builtins.filter (x: builtins.elem x cell) (lib.unique (builtins.concatMap (preorderAt node) (lib.toList root)));
         in
         builtins.genList (j: {
@@ -525,7 +526,7 @@ let
           from = {
             class = ownKey class;
             inherit node;
-            select.occurrence = {
+            select.instance = {
               inherit node;
               class = ownKey class;
               id = builtins.elemAt seq j;

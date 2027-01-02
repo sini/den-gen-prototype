@@ -1,0 +1,65 @@
+{
+  "membership of a contained user": {
+    "ruling": "Membership includes a contained user even when the class received no content.",
+    "cells": [
+      "deadbugs.projected-hasaspect.test-provenance-split",
+      "docs-structural-introspection.test-quirk-only-aspect-presence",
+      "docs-structural-introspection.test-registry-and-delivery",
+      "hasaspect-lands-in-class-cases.test-end-state-content-free-role-home-only",
+      "hasaspect-lands-in-class-cases.test-end-state-per-user-nest",
+      "hasaspect-lands-in-class-cases.test-standalone-home",
+      "hasaspect-lands-in-class-cases.test-transition-content-free-role-home-only",
+      "hasaspect-lands-in-class-cases.test-transition-per-user-nest",
+      "hasaspect-lands-in-class.test-end-state-p2-host-provides-to-users",
+      "hasaspect-lands-in-class.test-end-state-p3-host-provides-tux",
+      "hasaspect-lands-in-class.test-end-state-p4-user-includes",
+      "hasaspect-lands-in-class.test-end-state-p5-user-at-host",
+      "hasaspect-lands-in-class.test-end-state-p6-nested-host-key",
+      "hasaspect-lands-in-class.test-end-state-p9-schema-user-includes",
+      "hasaspect-lands-in-class.test-transition-p2-host-provides-to-users",
+      "hasaspect-lands-in-class.test-transition-p3-host-provides-tux",
+      "hasaspect-root-chains.test-only-tux-accepted",
+      "hasaspect-route-chains.test-class-changing-route",
+      "hasaspect-route-chains.test-other-entity-chain-ignored",
+      "host-nested-user-aspect-scope.test-has-aspect-unchanged",
+      "issue-860-standalone-home-user-hasaspect.test-parity-with-host-user",
+      "landing-key-non-root.test-root-control",
+      "landing-key-non-root.test-root-user-class-attrs",
+      "landing-key-non-root.test-root-user-system-attrs",
+      "landing-key-non-root.test-root-user-system-str",
+      "landing-key-non-root.test-user-named-as-host-control",
+      "landing-key-non-root.test-user-named-as-host-system-attrs",
+      "quirk-only-hasaspect.test-user-included-quirk-only"
+    ],
+    "fields": {
+      "quirk-only-hasaspect.test-forwarded-by-provides.hostSees": {
+        "den": false,
+        "native": true
+      }
+    }
+  },
+  "meta.handleWith is refused": {
+    "ruling": "Refuse meta.handleWith by name in every form. Private constraint operations remain available to the kernel.",
+    "cells": [
+      "docs-structural-introspection.test-without-substitution",
+      "c1.exclude-reach-forms.test-host-aspect-handlewith-keeps-reach",
+      "docs-structural-introspection.test-earlier-sibling-keeps-backup-without-replacement",
+      "docs-structural-introspection.test-plain-filter-keeps-default-marker-delivered-by-user"
+    ]
+  },
+  "order is not promised": {
+    "ruling": "Contents are promised, order is not. Each of these reads Den's contents in another order.",
+    "cells": [
+      "c2.instance-collection-merge.test-collection-merge-keeps-declaration-order",
+      "c3.pipe-policy.test-pipe-multi-policy-merge",
+      "deadbugs.depth3-same-class-key-fn-merge.test-depth2-pipe-named-records-keep-priority",
+      "deadbugs.depth3-same-class-key-fn-merge.test-depth6-pipe-named-records-keep-priority",
+      "deadbugs.depth3-same-class-key-fn-merge.test-depth8-pipe-named-records-keep-priority",
+      "den-users-declared-option.test-order-whole-entry",
+      "list-class-key.test-fan-nested-multi-file",
+      "list-class-key.test-multi-file-list-and-attrset",
+      "list-class-key.test-multi-file-two-lists",
+      "user-registry-delivery.test-read-list-native-order"
+    ]
+  }
+}

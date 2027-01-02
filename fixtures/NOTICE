@@ -1,8 +1,8 @@
 fixtures/den-v2-acceptance/representative.nix
 
-The author's own module, written for this prototype against Den 99d9c70be584bb6cbd9a7dddaab04a1ee18f4525
-(https://github.com/denful/den). It is not from upstream Den. It is a Den test module: status/generate runs it inside
-a copy of Den at that revision (under templates/ci/modules/den-v2-acceptance/), where it records Den's behaviour.
+A Den test module written for this prototype against Den 99d9c70be584bb6cbd9a7dddaab04a1ee18f4525
+(https://github.com/denful/den). Parts of it follow Den's own user-registry test (templates/ci), so treat it as adapted
+from Den, under the Apache License 2.0 (fixtures/LICENSE-den). status/generate runs it inside a copy of Den at that
+revision (under templates/ci/modules/den-v2-acceptance/), where it records Den's behaviour.
 
-It is under the MIT license, like the rest of this repository (LICENSE). No file in this repository copies Den's
-source, so no Den license text is carried.
+Other parts of this repository that follow Den are listed in the top-level NOTICE.

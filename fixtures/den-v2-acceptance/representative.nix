@@ -1,4 +1,4 @@
-# The author's own module, written against Den 99d9c70b (https://github.com/denful/den) for this prototype, and run
+# Parts follow Den's own user-registry test (Apache-2.0, fixtures/NOTICE). Written against Den 99d9c70b (https://github.com/denful/den) for this prototype, and run
 # inside a copy of Den at that revision (status/generate). It is not from upstream Den. MIT, like the rest of this
 # repository (LICENSE).
 #

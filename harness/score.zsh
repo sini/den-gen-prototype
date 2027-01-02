@@ -306,5 +306,45 @@ for mem in gen-aspects gen-delivery; do
   else emit gen "$mem-ci-lock-agrees-with-hub" control FAIL "$ndiff of $nsh differ: $names"; fi
 done
 
+# ---- the native kernel (core/kernel.nix): each output is { expr; expected; }. `arm-*` is a red arm: it must read
+# otherwise. An arm that refuses counts as RED only with the refusal named here; any other failure is not a reading.
+typeset -A armrefuses
+armrefuses=(
+  arm-nested-reads-host 'class den:own:nixos has no terminal'
+  arm-no-override-registry-value "attribute 'tux-shell' missing"
+  arm-upward-contribution "attribute 'tux-shell' missing"
+)
+for g in kinds delivery attributes fleet; do
+  typeset -i ng=0
+  for f in $D/$g/*.rc(N); do
+    t=${f:t:r}; j=$D/$g/$t.json; e=$D/$g/$t.err; (( ng++ ))
+    if [[ $t == arm-* ]]; then role=arm; else role=cell; fi
+    if [[ $(< $f) != 0 ]]; then
+      last=$(grep -E '^ *error:' $e 2>/dev/null | tail -1 | tr -s '[:space:]' ' ' | cut -c1-200)
+      if [[ $role == cell ]]; then emit $g "$t" cell FAIL "rc $(< $f):$last"
+      elif [[ -n ${armrefuses[$t]:-} && $last == *"${armrefuses[$t]}"* ]]; then emit $g "$t" arm RED "$last"
+      else emit $g "$t" arm NOMEASURE "rc $(< $f):$last"; fi
+      continue
+    fi
+    J -e 'has("expr") and has("expected")' $j > /dev/null 2>&1 || { emit $g "$t" $role NOMEASURE "no { expr; expected; }"; continue; }
+    J -e '.expr == .expected' $j > /dev/null 2>&1; r=$?
+    case $role$r in
+      cell0) emit $g "$t" cell PASS "";;
+      cell1) emit $g "$t" cell FAIL "$(J -c '.expr' $j | cut -c1-200)";;
+      arm0) emit $g "$t" arm GREEN "";;
+      arm1) emit $g "$t" arm RED "$(J -c '.expr' $j | cut -c1-120)";;
+      *) emit $g "$t" $role NOMEASURE "jq rc=$r";;
+    esac
+  done
+  (( ng > 0 )) || emit $g cells cell NOMEASURE "no outputs"
+done
+# the same 8 fixture cells on the prototype core, recorded and not judged
+for f in $D/acceptance/*.rc(N); do
+  t=${f:t:r}; j=$D/acceptance/$t.json
+  if [[ $(< $f) != 0 ]]; then emit acceptance "$t" info READ "refused: $(grep -E '^ *error:' $D/acceptance/$t.err 2>/dev/null | tail -1 | tr -s '[:space:]' ' ' | cut -c1-160)"
+  elif J -e '.expr == .expected' $j > /dev/null 2>&1; then emit acceptance "$t" info READ "equal"
+  else emit acceptance "$t" info READ "other: $(J -c '.expr' $j 2>/dev/null | cut -c1-160)"; fi
+done
+
 (( rows > 0 )) || { print -u2 -r -- "score: no readings"; exit 2; }
 (( nom > 0 )) && exit 2; (( bad > 0 )) && exit 1; exit 0

@@ -1,4 +1,4 @@
-# Every evaluation the harness runs, one attribute per evaluation, in three groups. Each attribute is evaluated on its
+# Every evaluation the harness runs, one attribute per evaluation, in groups. Each attribute is evaluated on its
 # own (`nix eval --json .#cells.<group>.<tag>`), so one cell's refusal is that cell's reading and never another's.
 # The expected readings and the scoring are in harness/score.zsh; this file only names what is evaluated.
 #
@@ -7,6 +7,9 @@
 #           each site's mutant
 #   labels  the K4 label cells and the O03a conflict cells on a real nixosSystem, on the labels-k4 variant, on its two
 #           mutants, and on den-core (the label-spelling comparison)
+#   acceptance          the 8 cells of the Den fixture on den-core, in three forms
+#   kinds, delivery,    the native kernel (core/kernel.nix): entities, what they receive, attributes, and the 8 fixture
+#   attributes, fleet   cells as written. Each output is { expr; expected; }; an `arm-*` one must differ
 { h }:
 let
   b = builtins;
@@ -170,7 +173,62 @@ let
         case = "deep";
       }) [ "raw" ];
     };
+
+  # acceptance: the 8 cells of the Den fixture on a Gen core, one evaluation per (core, form, cell)
+  acceptance = merge (
+    np.concatLists (
+      np.mapAttrsToList (
+        c: corePath:
+        map (
+          form:
+          np.mapAttrs' (cell: v: {
+            name = "${c}-${form}-${cell}";
+            value = v;
+          }) (import ./acceptance/representative.nix { inherit h corePath form; })
+        ) [ "verbatim" "opened" "rewritten" ]
+      ) { inherit (h.cores) den-core; }
+    )
+  );
 in
 {
-  inherit keying sites labels;
+  inherit keying sites labels acceptance;
+  # the native kernel's own cells: `arm-*` must read otherwise than its `expected`, every other cell equal to it
+  kinds = import ./kernel/kinds.nix { inherit h; };
+  userHosts = import ./kernel/user-hosts.nix { inherit h; };
+  delivery = import ./kernel/delivery.nix { inherit h; };
+  attributes = import ./kernel/attributes.nix { inherit h; };
+  # what the kernel took over from the prototype, or used to drop in silence
+  surface = import ./kernel/surface.nix { inherit h; };
+  ownKinds = import ./kernel/own-kinds.nix { inherit h; };
+  # what each node is called, as its author wrote it
+  authored = import ./kernel/authored.nix { inherit h; };
+  policyContent = import ./kernel/policy-content.nix { inherit h; };
+  same = import ./kernel/same.nix { inherit h; };
+  # the fixture in Den's own text, through the entry point
+  entry = import ./kernel/entry.nix { inherit h; };
+  # policy effects: the Den #868 declarations, scopes, positions and outputs
+  effects = np.mapAttrs (_: t: { inherit (t) expr expected; }) (np.filterAttrs (_: t: t ? expr) (import ./effects { inherit h; }));
+  # plain-import / with-inputs empty-stub handling + B03 loud-throw controls
+  noflake = import ./kernel/noflake.nix { inherit h; };
+  # entry-owned `den.lib` helpers (`acceptance`, `nixModule`, `schemaUtil`, `synthesizePolicies`)
+  denLibHelpers = import ./kernel/den-lib-helpers.nix { inherit h; };
+  # hasAspect and excludes: `refuse-*` must refuse with its message in harness/refusals.json
+  membership = import ./membership { inherit h; };
+  # the batteries beside Den's own
+  batteries = import ./batteries/cells.nix { inherit h; };
+  fleet =
+    import ./kernel/fleet.nix {
+      inherit h;
+      kernel = h.root + "/core/kernel.nix";
+    }
+    # the kernel with nothing provided across entities: the two cells that read it must fail
+    // np.mapAttrs' (n: v: np.nameValuePair "arm-${n}" v) (
+      np.getAttrs [ "no-override-registry-value" "upward-contribution" ] (
+        import ./kernel/fleet.nix {
+          inherit h;
+          kernel = h.seedTree "kernel-provides-nothing" (h.root + "/core") "kernel.nix"
+            "(builtins.filter (k: builds ? \${hostOf k}) userNodes)" "[ ]";
+        }
+      )
+    );
 }
