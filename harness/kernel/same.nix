@@ -12,7 +12,7 @@ let
   once = says: b.concatMap (m: if (b.tryEval (b.deepSeq says.${m} true)).success then [ m ] else [ "twice" ]) (b.attrNames says);
   programs = kernel:
     let
-      fleet = args: (import ../membership/fleet.nix { inherit h kernel; }) ({ hosts.igloo = [ "tux" ]; transition = false; } // args);
+      fleet = args: (import ../membership/fleet.nix { inherit h kernel; }) ({ hosts.igloo = [ "tux" ]; accepting = false; } // args);
       see = d: let c = d.config.igloo; in { host = once c.says; home = once (c.home-manager.users.tux.says or { }); };
       of = f: see (fleet { aspects = a: { tux = { }; } // f a; });
       sibling = name: body: let o = other (_: { a.policies.d = body; }); in see (fleet {

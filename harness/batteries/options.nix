@@ -59,7 +59,6 @@ let
           modules = [
             den.flakeModule
             {
-              den.migrations.user-host-content.acknowledged = true;
               den.hosts.${system}.box = definitions // {
                 inherit (host) users;
               };

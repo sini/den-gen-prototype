@@ -61,13 +61,15 @@ let
       hosts ? fleetHosts,
       homes ? homeDecl,
       extra ? { },
+      # whether every host takes what its users write for it
+      accepting ? true,
     }:
-    import kernel (
+    let d = import kernel (
       {
         gen = h.r;
         inherit lib;
         env.homeManagerModules.nixos = { };
-        schema = defs { user.classes = lib.mkDefault [ "homeManager" ]; };
+        schema = defs { user.classes = lib.mkDefault [ "homeManager" ]; } ++ lib.optionals accepting (defs { host.includes = [ d.batteries.user-aspects d.batteries.mutual-provider ]; });
         registries = {
           hosts = defs { ${sys} = hosts; };
           homes = defs { ${sys} = homes; };
@@ -75,7 +77,7 @@ let
         aspects = defs aspects;
       }
       // extra
-    );
+    ); in d;
   kernel = kernelOf (h.root + "/core/kernel.nix");
   prototype =
     {
@@ -307,7 +309,7 @@ let
     kernelOf (h.seedTree name (h.root + "/core") "kernel.nix" from to);
   shortlex = mutant "kernel-shortlex" "      order = \"preorder\";\n" "";
   unkeyed =
-    mutant "kernel-unkeyed" "lib.optionalAttrs (builtins.isString element) {"
+    mutant "kernel-unkeyed" "lib.optionalAttrs (builtins.isString element || call != null) {"
       "lib.optionalAttrs false {";
   unlabelled =
     mutant "kernel-unlabelled"
@@ -320,7 +322,7 @@ in
   table = {
     expr = sorted (
       read (kernel {
-        extra.transition = false;
+        accepting = false;
         aspects = tableAspects;
       })
     );
@@ -334,7 +336,7 @@ in
   table-count = {
     expr = lib.mapAttrsRecursive (_: builtins.length) (
       read (kernel {
-        extra.transition = false;
+        accepting = false;
         aspects = tableAspects;
       })
     );
@@ -576,7 +578,7 @@ in
         };
       };
     };
-  # with Den's transition defaults a host takes what its users write for its class: only what no host takes is left
+  # a host that takes what its users write takes it for its class: only what no host takes is left
   undelivered-accepted = {
     expr =
       map
@@ -612,7 +614,7 @@ in
     expr =
       builtins.filter (u: u.node != "home/${sys}/solo")
         (kernel {
-          extra.transition = false;
+          accepting = false;
           aspects = {
             tux.nixos = mark "lost";
             pingu.homeManager = mark "kept";

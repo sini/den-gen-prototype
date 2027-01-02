@@ -16,8 +16,6 @@ let
   den = import kernel ({
     gen = h.r;
     inherit (args) lib;
-    # the fixtures acknowledge Den's migration, on both sides
-    transition = false;
     env = {
       inherit (args) pkgsFor;
       nixosSystem = throw "nixosSystem not in this cell";

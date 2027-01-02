@@ -10,14 +10,16 @@ let
   marks = { options.marks = np.mkOption { type = np.types.listOf np.types.str; default = [ ]; }; };
   users = { options.home-manager.users = np.mkOption { type = np.types.attrsOf (np.types.submoduleWith { modules = [ freeform marks ]; }); default = { }; }; };
   accounts = { options.users.users = np.mkOption { type = np.types.attrsOf (np.types.submodule freeform); default = { }; }; };
-  den = kernel: { hosts ? { igloo.users.tux = { }; }, aspects, ... }@args: import kernel ({
+  # `accepting`: whether every host takes what its users write for it
+  den = kernel: { hosts ? { igloo.users.tux = { }; }, aspects, accepting ? true, ... }@args: let d = import kernel ({
     gen = h.r;
     lib = np;
     env = { nixosSystem = { modules, ... }: np.evalModules { modules = modules ++ [ freeform marks accounts ]; }; homeManagerModules.nixos = users; };
-    schema = defs { user.classes = np.mkDefault [ "homeManager" ]; };
     registries = { hosts = defs { ${sys} = hosts; }; } // np.optionalAttrs (args ? registry) { users = defs args.registry; };
     aspects = defs aspects;
-  } // removeAttrs args [ "hosts" "aspects" "registry" ]);
+  } // removeAttrs args [ "hosts" "aspects" "registry" "accepting" ] // {
+    schema = args.schema or (defs { user.classes = np.mkDefault [ "homeManager" ]; }) ++ np.optionals accepting (defs { host.includes = [ d.batteries.user-aspects d.batteries.mutual-provider ]; });
+  }); in d;
   config = d: host: d.outputs.nixosConfigurations.${host}.config;
   kernelPath = h.root + "/core/kernel.nix";
   mark = m: { marks = [ m ]; };
@@ -81,7 +83,7 @@ let
         give = m: { nixos = mark m; homeManager = mark m; };
         all = np.genAttrs [ "to-hosts" "to-users" "igloo" "tux" ] give;
         of = ofAt true;
-        ofAt = transition: aspects: let c = config (den kernel { inherit transition aspects; }) "igloo"; in { host = sorted c.marks; user = sorted (c.home-manager.users.tux.marks or [ ]); };
+        ofAt = accepting: aspects: let c = config (den kernel { inherit accepting aspects; }) "igloo"; in { host = sorted c.marks; user = sorted (c.home-manager.users.tux.marks or [ ]); };
       in {
         host-role = of { igloo.includes = [ "role" ]; role.provides = all; };
         # with nothing accepted, what the host itself brings for its users still lands on it
@@ -112,7 +114,6 @@ let
     admits = {
       expr = let
         d = kind: extra: let k = den kernel {
-          transition = true;
           hosts = np.genAttrs [ "igloo" "iceberg" ] (_: { users.tux = { }; });
           schema = defs { user.classes = np.mkDefault [ "homeManager" ]; host.admits = kind k; };
           aspects = { tux = { nixos = mark "own"; homeManager = mark "home"; provides.igloo.nixos = mark "provided"; }; igloo.admits = extra k; };
@@ -142,7 +143,7 @@ let
     admits-provided = {
       expr = let
         of = extra: let k = den kernel {
-          transition = false;
+          accepting = false;
           aspects = { tux = { homeManager = mark "home"; provides.to-hosts.nixos = mark "provided"; }; igloo = { includes = [ "den:batteries:mutual-provider" ]; admits = extra k; }; };
         }; c = config k "igloo"; in { host = c.marks; user = c.home-manager.users.tux.marks; };
       in { none = of (_: { }); denied = of (k: { deny = [ k.batteries.mutual-provider ]; }); };
@@ -204,7 +205,7 @@ let
         shared = v: m: { name = "shared"; nixos = mark m; unread.deep = throw v; };
         d = den kernel {
           classes = defs { unread = { }; };
-          transition = false;
+          accepting = false;
           hosts = { igloo.users.tux = { }; iceberg = { }; both = { }; differ = { }; };
           aspects = {
             a.includes = [ (shared "unread-a" "ok") ]; b.includes = [ (shared "unread-b" "ok") ]; c.includes = [ (shared "unread-c" "other") ];
@@ -231,7 +232,7 @@ let
       expr = let
         reads = { ports, ... }: { marks = map (p: "user-${toString p}") ports; };
         of = nixos: sorted (config (den kernel {
-          transition = false;
+          accepting = false;
           attributes = defs { ports = { }; };
           aspects = {
             igloo = { ports = 1; "den:accepts" = [ { users = [ "tux" ]; } ]; nixos.imports = [ ({ ports, ... }: { marks = map (p: "host-${toString p}") ports; }) ]; };
@@ -253,7 +254,7 @@ let
         late = builtins.toFile "late.nix" "{ ... }: { imports = [ ({ ports, ... }: { marks = map (p: \"p\${toString p}\") ports; }) ]; }";
         of = { alice ? [ ], tux ? [ ], host ? [ ], more ? { } }: let
           r = builtins.tryEval (let m = sorted (config (den kernel {
-            transition = false;
+            accepting = false;
             hosts.igloo.users = { alice = { }; tux = { }; };
             attributes = defs { ports = { }; };
             aspects = {
@@ -279,8 +280,8 @@ let
       expr = let
         to = n: { provides.to-users.homeManager = mark n; };
         of = aspects: let
-          r = builtins.tryEval (let c = config (den kernel { transition = false; aspects = aspects d; }) "igloo"; v = { host = sorted c.marks; user = sorted (c.home-manager.users.tux.marks or [ ]); }; in builtins.deepSeq v v);
-          d = den kernel { transition = false; aspects = aspects d; };
+          r = builtins.tryEval (let c = config (den kernel { accepting = false; aspects = aspects d; }) "igloo"; v = { host = sorted c.marks; user = sorted (c.home-manager.users.tux.marks or [ ]); }; in builtins.deepSeq v v);
+          d = den kernel { accepting = false; aspects = aspects d; };
         in if r.success then r.value else "refused";
       in {
         aspect = of (_: { igloo.includes = [ (to "a") (to "b") ]; });
@@ -301,24 +302,24 @@ let
     # an exclude of one battery call covers what stands below its place, and leaves what another way brings (twins/cuts.nix)
     cut-calls = {
       expr = let
-        call = n: { name = "call-${n}"; meta.denCall = { battery = "call"; instance = n; }; nixos = mark n; };
+        call = n: { name = "call-${n}"; meta.denOf = { of = "aspects:den:batteries:call"; id = n; once = false; }; nixos = mark n; };
         both = [ (call "red") (call "blue") ];
         red = [ (call "red") ];
         mark' = n: { nixos = mark n; };
         policy = (import (h.root + "/core/policy-api.nix") { lib = np; }).policy;
         brings = x: policy.mkPolicy "brings" ({ host, ... }: map policy.include x);
-        of = aspects: extra: let r = builtins.tryEval (let m = (config (den kernel ({ transition = false; inherit aspects; } // extra)) "igloo").marks; in builtins.deepSeq m (sorted m)); in if r.success then r.value else "refused";
+        of = aspects: extra: let r = builtins.tryEval (let m = (config (den kernel ({ accepting = false; inherit aspects; } // extra)) "igloo").marks; in builtins.deepSeq m (sorted m)); in if r.success then r.value else "refused";
         at = aspects: of aspects { };
       in {
         host = at { igloo = { includes = [ "role" ({ host, ... }: { includes = both; }) ]; excludes = red; }; role.includes = [ { name = "part"; includes = both; } ]; };
-        family = at { igloo = { includes = both ++ [ { name = "other"; meta.denCall = { battery = "other"; instance = "red"; }; nixos = mark "other"; } ]; excludes = [ { meta.denCall.battery = "call"; } ]; }; };
+        family = at { igloo = { includes = both ++ [ { name = "other"; meta.denOf = { of = "aspects:den:batteries:other"; id = "red"; once = false; }; nixos = mark "other"; } ]; excludes = [ { meta.denOf.of = "aspects:den:batteries:call"; } ]; }; };
         user = at { igloo = { "den:accepts" = [ { users = [ "tux" ]; } ]; excludes = red; }; tux.includes = both; };
         kind = of { igloo.includes = both; } { schema = [ { file = "cell.nix"; value.user.classes = np.mkDefault [ "homeManager" ]; } { file = "cell.nix"; value.host.excludes = red; } ]; };
         role = at { igloo.includes = [ "left" ]; left = { includes = [ "low" ]; excludes = red; }; low.includes = both; };
         beside = at { igloo.includes = [ "left" "low" ]; left = { includes = [ "low" ]; excludes = red; }; low.includes = both; };
         reversed = at { igloo.includes = [ "low" "left" ]; left = { includes = [ "low" ]; excludes = red; }; low.includes = both; };
         policy = at { igloo = { includes = [ (brings both) ]; excludes = red; }; };
-        policy-aspect = let d = den kernel { transition = false; aspects = { igloo = { includes = [ (brings [ "role" ]) (call "blue") ]; excludes = [ d.aspects.role ]; }; role = mark' "role"; }; }; in sorted (config d "igloo").marks;
+        policy-aspect = let d = den kernel { accepting = false; aspects = { igloo = { includes = [ (brings [ "role" ]) (call "blue") ]; excludes = [ d.aspects.role ]; }; role = mark' "role"; }; }; in sorted (config d "igloo").marks;
         policy-role = at { igloo.includes = [ (brings [ { name = "part"; includes = both; excludes = red; } ]) ]; };
         function-part = at { igloo.includes = [ ({ host, ... }: { includes = [ { name = "part"; includes = both; excludes = red; } ]; }) ]; };
         policy-bare = at { igloo.includes = both ++ [ (brings [ { name = "part"; excludes = red; } ]) ]; };
@@ -346,7 +347,7 @@ cells kernelPath
 // {
   arm-forward = arm "forward" "{ config._module.freeformType = lib.types.lazyAttrsOf lib.types.unspecified; }" "{ config.label = lib.mkForce \"none\"; config._module.freeformType = lib.types.lazyAttrsOf lib.types.unspecified; }";
   arm-settings = arm "settings" "settings = lib.toList (if v.\"den:settings\" or null == null then [ ] else v.\"den:settings\");" "settings = lib.take 1 (lib.toList (if v.\"den:settings\" or null == null then [ ] else v.\"den:settings\"));";
-  arm-instance = arm "instance" "++ lib.optional (statesAspects n)" "++ lib.optional (false && statesAspects n)";
+  arm-instance = arm "instance" "++ lib.optional (statesAspects n && n.lists" "++ lib.optional (false && n.lists";
   arm-nested-user = arm "nested-user" "    ++ nested\n" "";
   arm-provided-attribute = arm "provided-attribute" "lib.genAttrs keys (key: reach.\${key}.members)" "lib.genAttrs keys rootsOf";
   arm-provides = arm "provides" "lib.optionals (nodes.\${key}.kind == \"user\") (givenAbove key names)" "[ ]";
@@ -355,11 +356,11 @@ cells kernelPath
   arm-own-type = (cells (h.seedTree "kernel-no-own-type" (h.root + "/core") "den-kinds.nix" "registry = \"users\";" "registry = \"users\"; imports = [ { options.userName = str \"user account name\" \"kind\"; } ];")).own-type;
   arm-two-names = arm "two-names" "(90 + at.position" "(90 - at.position";
   arm-defaulted = arm "defaulted" "!defaulted || attributesDeclared ? \${n}" "!defaulted";
-  arm-one-value = arm "one-value" "\${same.\${element} or element}" "\${element}";
+  arm-one-value = arm "one-value" "same.\${id} or id}" "id}";
   # compared over every node of the graph; and over every host at once
   arm-unread-class = (cells (h.seedTree "kernel-no-unread-class" (h.root + "/core") "claims.nix" "valueOf id != null) ids" "valueOf id != null) (facts.nodes ++ ids)")).unread-class;
   arm-unread-class-hosts = arm "unread-class" "lib.findFirst (k: builds ? \${k}) (lib.last above) above;" "\"all\";";
-  arm-one-place = arm "one-place" "\${same.\${element} or element}" "\${element}";
+  arm-one-place = arm "one-place" "same.\${id} or id}" "id}";
   arm-part-fast = arm "part-provides" "noPartProvides = parts.given == { };" "noPartProvides = true;";
   # a file keyed by its path alone; keyed by its owner whatever it reads; taken out by its path alone; a reader known as none
   arm-file-path = arm "own-file" "key = madeKey \"file\" source path; imports" "key = path; imports";
@@ -376,8 +377,8 @@ cells kernelPath
   arm-cut-entity = armOf "excludes.nix" "cut-calls" "coveredCalls.\${entityAt node} or [ ]" "[ ]";
   arm-cut-way = armOf "cuts.nix" "cut-calls" "{ inherit item; cut = next; }" "{ inherit item cut; }";
   arm-cut-first = armOf "cuts.nix" "cut-calls" "key = s: keyOf [ s.item (cutKey s.cut) ];" "key = s: s.item;";
-  arm-cut-family = armOf "cuts.nix" "cut-calls" "(enterValue cut g.items" "(enterValue (builtins.filter (c: c ? instance) cut) g.items";
+  arm-cut-family = armOf "cuts.nix" "cut-calls" "(enterValue cut g.items" "(enterValue (builtins.filter (c: c ? id) cut) g.items";
   arm-cut-policy = armOf "effects.nix" "cut-calls" "(row.calls ++ callsOf start.excluded)" "(callsOf start.excluded)";
   arm-one-name = arm "one-name" "claims.guarded (excluded.guarded rowOf projection)" "excluded.guarded rowOf projection";
-  arm-class-list = arm "class-list" "{ imports = map (prepareClass null (v.meta or null)) x; }" "{ imports = lib.take 1 x; }";
+  arm-class-list = arm "class-list" "prepareClass context meta x) (reservation.definitionsOf value);" "prepareClass context meta x) (lib.take 1 (reservation.definitionsOf value));";
 }

@@ -242,7 +242,6 @@ let
               }
               // lib.optionalAttrs (spec.renamed or false) { userName = "login"; };
             };
-            den.migrations.user-host-content.acknowledged = true;
           }
           (
             { den, ... }:

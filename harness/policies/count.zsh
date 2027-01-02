@@ -1,6 +1,7 @@
 # count.zsh <tree>: how often bodies are applied, against what is owed; and how a header is read. Run it inside a memory cap.
-# Two hosts: each policy once a host; a function of an aspect once as the tree lists it and once for each reading of its place after that (one
-# where policies bring anything; one that excludes or takes its whole context adds none where nothing it meets can hold a policy); the ladder of
+# Two hosts: each policy once a host; a function of an aspect once as the tree lists it and once for each reading of its place after that: one
+# where policies bring anything. `excludes` and `whole` owed a second reading until nothing that is excluded or brought there can hold a policy:
+# the tree's own list says who stands, and the reading decided nothing. With that reading put back, 6 are applied and every place has the same; the ladder of
 # twelve steps with two givers each 24 (25 with its first giver). A fleet that could not be read is an error, never a count of nothing.
 t=${1:a}; NIX=${NIX:-nix}; bad=0
 pre="let f = builtins.getFlake \"path:$t\"; lib = import (f.inputs.nixpkgs + \"/lib\"); u = import $t/harness/policies/unit.nix; in"

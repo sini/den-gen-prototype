@@ -12,7 +12,6 @@ let
         read = name: igloo.home-manager.users.${name}.home.file."membership".text;
       in
       {
-        den.internal.transitionDefaults = lib.mkForce false;
         den.default.homeManager.home.stateVersion = "25.11";
         den.default.includes = [
           den._.define-user

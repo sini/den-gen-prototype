@@ -251,7 +251,7 @@ rec {
   # ---- the rest of Den's surface, by its form
   delivery = let
     f = fleet {
-      transition = false;
+      accepting = false;
       hosts.igloo = [ "tux" ];
       schema = _: { user.classes = [ "user" "homeManager" ]; };
       attributes.ports = { };
@@ -289,7 +289,7 @@ rec {
 
   tree = let
     f = fleet {
-      transition = false;
+      accepting = false;
       hosts.igloo = [ "tux" ];
       aspects = den: {
         igloo = { includes = inc [ "role" { nixos.inline = true; } "gone" "disks/root" ]; excludes = [ den.gone ]; };

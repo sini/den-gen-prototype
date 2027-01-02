@@ -16,7 +16,7 @@ let
   names = map (i: "a${np.fixedWidthNumber 2 i}") (np.range 0 19);
   arm = { kernel ? null, classOnly ? false, ask ? (_: 0), askUser ? false, hostExcludes ? null, only ? null, calls ? false, byHost ? false, byRole ? false, partOn ? (_: false), declares ? false, reads ? false }: n:
     let
-      call = i: { name = "call-${i}"; meta.denCall = { battery = "call"; instance = i; }; nixos."call-${i}" = true; };
+      call = i: { name = "call-${i}"; meta.denOf = { of = "aspects:den:batteries:call"; id = i; once = false; }; nixos."call-${i}" = true; };
       also = np.optionals calls [ (call "x") (call "y") ];
       f = (import ./fleet.nix { inherit h kernel; }) {
         hosts = np.genAttrs (hostsOf n) (_: [ "tux" ]);

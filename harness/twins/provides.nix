@@ -13,7 +13,6 @@ let
     denTest (
       { den, igloo, tuxHm, ... }:
       {
-        den.internal.transitionDefaults = lib.mkForce false;
         den.default.homeManager.home.stateVersion = "25.11";
         den.schema.host.includes = lib.optional battery den.batteries.mutual-provider;
         den.hosts.x86_64-linux.igloo.users.tux = { };

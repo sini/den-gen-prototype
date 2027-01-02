@@ -27,7 +27,6 @@ let
   gives = to: { den.aspects.prod-env.provides.${to}.nixos.environment.etc."mark-given".text = "g"; };
   fires = policy: { den, ... }: { den.policies.p = policy den; den.schema.environment.includes = [ den.policies.p ]; };
   content = den: name: den.lib.policy.include { nixos.environment.etc."mark-${name}".text = "p"; };
-  off = { den.migrations.user-host-content.acknowledged = true; };
   cell = parts: read: expected: denTest ({ den, config, igloo, tuxHm, ... }@args: { imports = [ base ] ++ parts; expr = read args; inherit expected; });
 in
 {
@@ -40,15 +39,12 @@ in
     host-own = cell [ { den.aspects.igloo.dirs = [ "host" ]; } ] sees { host = [ "host" ]; user = [ ]; };
     host-and-user = cell [ { den.aspects.igloo.dirs = [ "host" ]; den.aspects.tux.dirs = [ "user" ]; } ] sees { host = [ "host" ]; user = [ "user" ]; };
     sent-and-user = cell [ (send ({ host, user ? null, ... }: user == null)) { den.aspects.tux.dirs = [ "user" ]; } ] sees { host = [ "env" ]; user = [ "user" ]; };
-    to-users = cell [ (gives "to-users") off ] etc [ "mark-given" ];
+    to-users = cell [ (gives "to-users") ] etc [ "mark-given" ];
     to-hosts = cell [ (gives "to-hosts") ] etc [ ];
-    to-hosts-off = cell [ (gives "to-hosts") off ] etc [ ];
     to-host-name = cell [ (gives "igloo") ] etc [ ];
     to-user-name = cell [ (gives "tux") ] etc [ "mark-given" ];
-    to-user-name-off = cell [ (gives "tux") off ] etc [ "mark-given" ];
     policy-host = cell [ (fires (den: { host, ... }: [ (content den host.name) ])) ] etc [ "mark-igloo" ];
     policy-user = cell [ (fires (den: { host, user, ... }: [ (content den user.name) ])) ] etc [ "mark-tux" ];
-    policy-user-off = cell [ (fires (den: { host, user, ... }: [ (content den user.name) ])) off ] etc [ "mark-tux" ];
     policy-both = cell [ (fires (den: { environment, host, ... }: [ (content den "${environment.name}-${host.name}") ])) ] etc [ "mark-prod-igloo" ];
     policy-optional = cell [ (fires (den: { environment, host ? null, ... }: [ (content den (if host == null then "env" else host.name)) ])) ] etc [ ];
     policy-optional-late = cell [ (fires (den: { environment, host ? null, ... }: lib.optional (host != null) (content den host.name))) ] etc [ ];

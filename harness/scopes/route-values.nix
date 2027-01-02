@@ -5,7 +5,6 @@ let
     denTest (
       { den, igloo, ... }: {
         den.hosts.x86_64-linux.igloo.users.tux = { };
-        den.migrations.user-host-content.acknowledged = true;
         den.classes.fire.description = "requested ports";
         den.aspects.tux.fire.allowedTCPPorts = [ 9011 ];
         den.schema.user.includes = [ den.policies.send ];

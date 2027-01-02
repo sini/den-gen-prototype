@@ -81,7 +81,7 @@ let
   seedDenLib =
     name: from: to:
     let
-      rawLib = b.readFile (h.root + "/den-lib.nix");
+      rawLib = rewriteRootRefs { } (b.readFile (h.root + "/den-lib.nix"));
       n = (b.length (b.split (lib.escapeRegex from) rawLib) - 1) / 2;
       badLib = b.toFile "${name}-den-lib.nix" (
         b.unsafeDiscardStringContext (b.replaceStrings [ from ] [ to ] rawLib)
@@ -173,36 +173,20 @@ let
       } h1;
     };
 
-  checkAcceptsExplicitly =
-    d:
-    let
-      a = d.acceptance;
-      kTux = a.userAspectsKey h1 [ "tux" ];
-      kDef = a.userAspectsDefaultKey h1;
-      kAll = a.userAspectsKey h1 null;
-    in
-    {
-      empty = a.acceptsExplicitly { } h1 uTux;
-      defaultKeyDoesNotCount = a.acceptsExplicitly { ${kDef} = true; } h1 uTux;
-      listed = a.acceptsExplicitly { ${kTux}.users = [ "tux" ]; } h1 uTux;
-      unlisted = a.acceptsExplicitly { ${kTux}.users = [ "tux" ]; } h1 uPingu;
-      wildcard = a.acceptsExplicitly { ${kAll}.users = null; } h1 uPingu;
-      noHash = a.acceptsExplicitly { ${kAll}.users = null; } { name = "nohash"; } uTux;
-    };
-
   checkAccepts =
     d:
     let
       a = d.acceptance;
       kTux = a.userAspectsKey h1 [ "tux" ];
-      kDef = a.userAspectsDefaultKey h1;
+      kAll = a.userAspectsKey h1 null;
     in
     {
       empty = a.accepts { } h1 uTux;
-      viaDefault = a.accepts { ${kDef} = true; } h1 uPingu;
-      viaExplicit = a.accepts { ${kTux}.users = [ "tux" ]; } h1 uTux;
-      otherDenied = a.accepts { ${kTux}.users = [ "tux" ]; } h1 uPingu;
-      otherHostDefault = a.accepts { ${a.userAspectsDefaultKey h2} = true; } h1 uTux;
+      listed = a.accepts { ${kTux}.users = [ "tux" ]; } h1 uTux;
+      unlisted = a.accepts { ${kTux}.users = [ "tux" ]; } h1 uPingu;
+      wildcard = a.accepts { ${kAll}.users = null; } h1 uPingu;
+      otherHost = a.accepts { ${a.userAspectsKey h2 null}.users = null; } h1 uTux;
+      noHash = a.accepts { ${kAll}.users = null; } { name = "nohash"; } uTux;
     };
 
   checkAtCtx =
@@ -288,7 +272,6 @@ let
           (
             { den, ... }:
             {
-              den.migrations.user-host-content.acknowledged = true;
               den.hosts.x86_64-linux.igloo.users.tux = { };
               den.aspects.igloo.includes = [ (den.batteries.user-aspects { users = [ "tux" ]; }) ];
             }
@@ -318,8 +301,8 @@ let
     in
     {
       users = acc.acceptedUsers ctx igloo;
-      tuxAccepted = acc.acceptsExplicitly ctx igloo tux;
-      pinguAccepted = acc.acceptsExplicitly ctx igloo pingu;
+      tuxAccepted = acc.accepts ctx igloo tux;
+      pinguAccepted = acc.accepts ctx igloo pingu;
       rawFacetIgnoredByPublicApi = acc.acceptedUsers { "den:accepts" = facetEntries; } igloo;
     };
 
@@ -583,7 +566,6 @@ let
                 };
                 den.aspects.tux.smug.FROM = "tux";
                 den.default.nixos.system.stateVersion = "25.11";
-                den.migrations.user-host-content.acknowledged = true;
               }
             )
           ];
@@ -611,7 +593,7 @@ let
 
   badMakeHomeEnvEntry =
     let
-      rawLib = b.readFile (h.root + "/den-lib.nix");
+      rawLib = rewriteRootRefs { } (b.readFile (h.root + "/den-lib.nix"));
       from = "path = forwardPathFn { inherit host user; };";
       n = (b.length (b.split (lib.escapeRegex from) rawLib) - 1) / 2;
       badLib = b.toFile "bad-make-home-env-den-lib.nix" (
@@ -1034,7 +1016,7 @@ let
 
   badNsOpenClassEntry =
     let
-      rawLib = b.readFile (h.root + "/den-lib.nix");
+      rawLib = rewriteRootRefs { } (b.readFile (h.root + "/den-lib.nix"));
       from = "else if builtins.all (v: isPlainAttrs (unwrapProp v)) sampleVals then\n          mkNsOpenAttrsType chain key";
       n = (b.length (b.split (lib.escapeRegex from) rawLib) - 1) / 2;
       badLib = b.toFile "bad-ns-open-class-den-lib.nix" (
@@ -1058,7 +1040,7 @@ let
 
   badNsProviderFnArgsEntry =
     let
-      rawLib = b.readFile (h.root + "/den-lib.nix");
+      rawLib = rewriteRootRefs { } (b.readFile (h.root + "/den-lib.nix"));
       from = "if builtins.length defs == 1 && lib.isFunction (builtins.head defs).value then\n              (builtins.head defs).value\n            else\n              sub.merge";
       n = (b.length (b.split (lib.escapeRegex from) rawLib) - 1) / 2;
       badLib = b.toFile "bad-ns-provider-fnargs-den-lib.nix" (
@@ -1086,7 +1068,7 @@ let
 
   badNsConflictEntry =
     let
-      rawLib = b.readFile (h.root + "/den-lib.nix");
+      rawLib = rewriteRootRefs { } (b.readFile (h.root + "/den-lib.nix"));
       from = "name = lib.mkOption {\n                type = lib.types.str;\n                default = name;\n                description = \"Aspect name\";";
       n = (b.length (b.split (lib.escapeRegex from) rawLib) - 1) / 2;
       badLib = b.toFile "bad-ns-conflict-den-lib.nix" (
@@ -1111,7 +1093,7 @@ let
 
   badNsAttrEntry =
     let
-      rawLib = b.readFile (h.root + "/den-lib.nix");
+      rawLib = rewriteRootRefs { } (b.readFile (h.root + "/den-lib.nix"));
       from = "else if (den.attributes or { }) ? \${key} then";
       n = (b.length (b.split (lib.escapeRegex from) rawLib) - 1) / 2;
       badLib = b.toFile "bad-ns-attr-den-lib.nix" (
@@ -1375,7 +1357,7 @@ let
 
   badNsOriginChainEntry =
     let
-      rawLib = b.readFile (h.root + "/den-lib.nix");
+      rawLib = rewriteRootRefs { } (b.readFile (h.root + "/den-lib.nix"));
       from = "options.denChain = lib.mkOption {\n                    type = nsAspectChainType;\n                    default = childChain;";
       n = (b.length (b.split (lib.escapeRegex from) rawLib) - 1) / 2;
       badLib = b.toFile "bad-ns-origin-chain-den-lib.nix" (
@@ -1597,7 +1579,7 @@ let
   # - `den.ctx.host.provides.to-users`, `den.ctx.user.user`, `den.ctx.user.homeManager`
   # - empty `excludes = [ ]` clean no-op
   # - function-valued `den.ctx.host = { host }: ...` refused
-  # - crossing scopes (`den.ctx.user.nixos` with `user-host-content.acknowledged = true` vs `user-aspects`)
+  # - crossing scopes (`den.ctx.user.nixos` without and with `user-aspects`)
   # - does NOT populate `den.aspects`
   checkCtxShim =
     denInput:
@@ -1676,7 +1658,6 @@ let
       # 5. Crossing scopes: `den.ctx.user.nixos` blocked after acknowledgement unless `user-aspects` opts in
       crossAck = evalMods [
         {
-          den.migrations.user-host-content.acknowledged = true;
           den.ctx.user.nixos.environment.etc.from-user.text = "user-val";
         }
       ];
@@ -1684,7 +1665,6 @@ let
         (
           { den, ... }:
           {
-            den.migrations.user-host-content.acknowledged = true;
             den.ctx.user.nixos.environment.etc.from-user.text = "user-val";
             den.aspects.igloo.includes = [ den.batteries.user-aspects ];
           }
@@ -1728,25 +1708,20 @@ in
 {
   # --- den.lib.acceptance (one cell per exported name, paired with Den `614dec5e`) ---
   acceptance-mutualProviderKey = pair (d: d.acceptance.mutualProviderKey h1);
-  acceptance-mutualProviderDefaultKey = pair (d: d.acceptance.mutualProviderDefaultKey h1);
   acceptance-userAspectsKey = pair (d: {
     list = d.acceptance.userAspectsKey h1 [ "tux" ];
     all = d.acceptance.userAspectsKey h1 null;
   });
-  acceptance-userAspectsDefaultKey = pair (d: d.acceptance.userAspectsDefaultKey h1);
   acceptance-userAttributesPrefix = pair (d: d.acceptance.userAttributesPrefix h1);
   acceptance-userAttributesKey = pair (d: d.acceptance.userAttributesKey h1 [ "a" "b" ]);
   acceptance-isAcceptanceKey = pair (d: {
     mp = d.acceptance.isAcceptanceKey (d.acceptance.mutualProviderKey h1);
-    mpDef = d.acceptance.isAcceptanceKey (d.acceptance.mutualProviderDefaultKey h1);
     ua = d.acceptance.isAcceptanceKey (d.acceptance.userAspectsKey h1 [ "tux" ]);
-    uaDef = d.acceptance.isAcceptanceKey (d.acceptance.userAspectsDefaultKey h1);
     uattr = d.acceptance.isAcceptanceKey (d.acceptance.userAttributesKey h1 [ "a" ]);
     host = d.acceptance.isAcceptanceKey "host";
     user = d.acceptance.isAcceptanceKey "user";
   });
   acceptance-acceptedUsers = pair checkAcceptedUsers;
-  acceptance-acceptsExplicitly = pair checkAcceptsExplicitly;
   acceptance-accepts = pair checkAccepts;
   acceptance-atCtx = pair checkAtCtx;
   acceptance-export-names = pair (d: b.attrNames d.acceptance);
@@ -2051,7 +2026,7 @@ in
   };
   arm-aspects-introspection-core-truth =
     let
-      rawLib = b.readFile (h.root + "/den-lib.nix");
+      rawLib = rewriteRootRefs { } (b.readFile (h.root + "/den-lib.nix"));
       from = "v: builtins.isAttrs v && ((v.__guard or false) || (v ? __fn && v ? __args));";
       n = (b.length (b.split (lib.escapeRegex from) rawLib) - 1) / 2;
       badLib = b.toFile "bad-aspects-den-lib.nix" (

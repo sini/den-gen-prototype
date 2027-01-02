@@ -111,7 +111,6 @@ let
                 enable = !disabled;
               };
             };
-            den.migrations.user-host-content.acknowledged = true;
           }
           (
             { den, ... }:

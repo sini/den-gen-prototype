@@ -1,4 +1,727 @@
 {
+ "above": {
+  "and-user@h": {
+   "den": "hk-u"
+  },
+  "and-user@t": {
+   "den": "hk-u own"
+  },
+  "brings@h": {
+   "den": ""
+  },
+  "brings@t": {
+   "den": "own"
+  },
+  "excludes@h": {
+   "den": "hu"
+  },
+  "excludes@t": {
+   "den": "hu own"
+  },
+  "function@h": {
+   "den": ""
+  },
+  "function@t": {
+   "den": "own"
+  },
+  "given@h": {
+   "den": "hk-h"
+  },
+  "given@t": {
+   "den": "own"
+  },
+  "name@h": {
+   "den": ""
+  },
+  "name@t": {
+   "den": "own"
+  },
+  "nobody@h": {
+   "den": "hu"
+  },
+  "nobody@t": {
+   "den": "hu own"
+  },
+  "opened@h": {
+   "core": "hk-j",
+   "den": ""
+  },
+  "opened@t": {
+   "den": "own"
+  },
+  "optional-at-host@h": {
+   "den": "z-none"
+  },
+  "optional-at-host@t": {
+   "den": "own"
+  },
+  "optional-at-user@h": {
+   "core": "z-u",
+   "den": "z-none"
+  },
+  "optional-at-user@t": {
+   "core": "own z-u",
+   "den": "own z-none"
+  },
+  "part@h": {
+   "den": ""
+  },
+  "part@t": {
+   "den": "own"
+  },
+  "policy@h": {
+   "den": ""
+  },
+  "policy@t": {
+   "den": "own"
+  },
+  "user@h": {
+   "den": ""
+  },
+  "user@t": {
+   "den": "own"
+  }
+ },
+ "accepts": {
+  "brought-and-listed@h": {
+   "den": "amy own prov"
+  },
+  "brought-and-listed@t": {
+   "den": "own"
+  },
+  "cut-policy-beside@h": {
+   "core": "amy own prov",
+   "den": ""
+  },
+  "cut-policy-beside@t": {
+   "den": "own"
+  },
+  "cut-policy-brings@h": {
+   "den": ""
+  },
+  "cut-policy-brings@t": {
+   "den": "own"
+  },
+  "cut-policy-call@h": {
+   "den": "own prov"
+  },
+  "cut-policy-call@t": {
+   "den": "own"
+  },
+  "cut-policy-kind@h": {
+   "den": ""
+  },
+  "cut-policy-kind@t": {
+   "den": "own"
+  },
+  "cut-policy-one@h": {
+   "den": "prov"
+  },
+  "cut-policy-one@t": {
+   "den": "own"
+  },
+  "cut-policy-provider-kind@h": {
+   "den": ""
+  },
+  "cut-policy-provider-kind@t": {
+   "den": "own"
+  },
+  "cut-policy-provider@h": {
+   "den": ""
+  },
+  "cut-policy-provider@t": {
+   "den": "own"
+  },
+  "cut-policy-role@h": {
+   "den": ""
+  },
+  "cut-policy-role@t": {
+   "den": "own"
+  },
+  "cut-policy@h": {
+   "den": ""
+  },
+  "cut-policy@t": {
+   "den": "own"
+  },
+  "cut-user-function@h": {
+   "den": "a a amy b b own prov"
+  },
+  "cut-user-function@t": {
+   "den": "own"
+  },
+  "cut@h": {
+   "den": ""
+  },
+  "cut@t": {
+   "den": "own"
+  },
+  "default-once@h": {
+   "core": "amy only own prov",
+   "den": "refused"
+  },
+  "default-once@t": {
+   "den": "own"
+  },
+  "default@h": {
+   "den": "amy own prov"
+  },
+  "default@t": {
+   "den": "own"
+  },
+  "denied@h": {
+   "den": "refused"
+  },
+  "denied@t": {
+   "den": "refused"
+  },
+  "deny-alone@h": {
+   "den": ""
+  },
+  "deny-alone@t": {
+   "den": "own"
+  },
+  "in-a-function@h": {
+   "den": "amy own prov"
+  },
+  "in-a-function@t": {
+   "den": "own"
+  },
+  "in-a-role@h": {
+   "den": "amy own prov"
+  },
+  "in-a-role@t": {
+   "den": "own"
+  },
+  "nothing@h": {
+   "den": ""
+  },
+  "nothing@t": {
+   "den": "own"
+  },
+  "one-user@h": {
+   "den": "amy"
+  },
+  "one-user@t": {
+   "den": "own"
+  },
+  "provider@h": {
+   "den": "prov"
+  },
+  "provider@t": {
+   "den": "own"
+  },
+  "users@h": {
+   "den": "amy own prov"
+  },
+  "users@t": {
+   "den": "own"
+  },
+  "wrong-acknowledged-not@h": {
+   "den": "refused"
+  },
+  "wrong-acknowledged-not@t": {
+   "den": "refused"
+  },
+  "wrong-acknowledged@h": {
+   "den": "refused"
+  },
+  "wrong-acknowledged@t": {
+   "den": "refused"
+  },
+  "wrong-brought-call@h": {
+   "den": "refused"
+  },
+  "wrong-brought-call@t": {
+   "den": "refused"
+  },
+  "wrong-brought-in-a-role@h": {
+   "den": "refused"
+  },
+  "wrong-brought-in-a-role@t": {
+   "den": "refused"
+  },
+  "wrong-brought-provider@h": {
+   "den": "refused"
+  },
+  "wrong-brought-provider@t": {
+   "den": "refused"
+  },
+  "wrong-brought@h": {
+   "den": "refused"
+  },
+  "wrong-brought@t": {
+   "den": "refused"
+  },
+  "wrong-internal@h": {
+   "den": "refused"
+  },
+  "wrong-internal@t": {
+   "den": "refused"
+  }
+ },
+ "again": {
+  "fn-binds@h": {
+   "core": "a m-v m-v",
+   "den": "refused"
+  },
+  "fn-binds@t": {
+   "core": "a m-v own",
+   "den": "refused"
+  },
+  "fn-both@h": {
+   "den": "a f-v f-v"
+  },
+  "fn-both@t": {
+   "den": "a f-v own"
+  },
+  "fn-cuts@h": {
+   "core": "a z",
+   "den": "refused"
+  },
+  "fn-cuts@t": {
+   "core": "a own z",
+   "den": "refused"
+  },
+  "fn-excluded@h": {
+   "den": "a f-v"
+  },
+  "fn-excluded@t": {
+   "den": "own"
+  },
+  "fn-gives-pol@h": {
+   "core": "a w",
+   "den": "a"
+  },
+  "fn-gives-pol@t": {
+   "den": "a own"
+  },
+  "fn-host@h": {
+   "den": "a h-igloo h-igloo"
+  },
+  "fn-host@t": {
+   "den": "a h-igloo own"
+  },
+  "fn-hostpol@h": {
+   "den": "a f-v"
+  },
+  "fn-hostpol@t": {
+   "den": "own"
+  },
+  "fn-inline@h": {
+   "den": "a f-v f-v"
+  },
+  "fn-inline@t": {
+   "den": "a f-v own"
+  },
+  "fn-job@h": {
+   "den": "a f-v f-v"
+  },
+  "fn-job@t": {
+   "core": "a f-v own",
+   "den": "own"
+  },
+  "fn-kind@h": {
+   "den": "a f-v f-v"
+  },
+  "fn-kind@t": {
+   "den": "a f-v own"
+  },
+  "fn-list@h": {
+   "den": "a l l"
+  },
+  "fn-list@t": {
+   "den": "a l own"
+  },
+  "fn-nearer@h": {
+   "den": "a f-tux f-v"
+  },
+  "fn-nearer@t": {
+   "den": "a f-tux own"
+  },
+  "fn-nested@h": {
+   "den": "a f-v f-v"
+  },
+  "fn-nested@t": {
+   "den": "a f-v own"
+  },
+  "fn-two@h": {
+   "den": "a f-v f-v g g"
+  },
+  "fn-two@t": {
+   "den": "a f-v g own"
+  },
+  "fn-unnamed@h": {
+   "den": "a f-v f-v"
+  },
+  "fn-unnamed@t": {
+   "den": "a f-v own"
+  },
+  "fn-user@h": {
+   "core": "a u-tux",
+   "den": "a u-tux u-tux"
+  },
+  "fn-user@t": {
+   "den": "a own u-tux"
+  },
+  "fn@h": {
+   "den": "a f-v f-v"
+  },
+  "fn@t": {
+   "den": "a f-v own"
+  },
+  "pol@h": {
+   "den": "a w"
+  },
+  "pol@t": {
+   "den": "a own"
+  },
+  "when-pol@h": {
+   "den": "a w"
+  },
+  "when-pol@t": {
+   "den": "a own"
+  },
+  "when@h": {
+   "core": "a f f",
+   "den": "refused"
+  },
+  "when@t": {
+   "core": "a f own",
+   "den": "refused"
+  }
+ },
+ "aside": {
+  "alias-cut@h": {
+   "den": "n"
+  },
+  "alias-cut@names": {
+   "den": "igloo"
+  },
+  "alias@h": {
+   "den": "r"
+  },
+  "alias@names": {
+   "den": "igloo"
+  },
+  "attribute@h": {
+   "den": "q-v"
+  },
+  "attribute@names": {
+   "den": "igloo"
+  },
+  "bundle@h": {
+   "den": "o r"
+  },
+  "bundle@names": {
+   "den": "igloo"
+  },
+  "copy-beside@h": {
+   "core": "refused",
+   "den": "r"
+  },
+  "copy-beside@names": {
+   "den": "igloo"
+  },
+  "function-beside@h": {
+   "den": "r1 r2"
+  },
+  "function-beside@names": {
+   "den": "igloo"
+  },
+  "function-cut@h": {
+   "den": "n"
+  },
+  "function-cut@names": {
+   "den": "igloo"
+  },
+  "function-roles@h": {
+   "den": "r"
+  },
+  "function-roles@names": {
+   "den": "igloo"
+  },
+  "function@h": {
+   "den": "n r-igloo"
+  },
+  "function@names": {
+   "den": "igloo"
+  },
+  "has-not@h": {
+   "den": "not r"
+  },
+  "has-not@names": {
+   "den": "igloo"
+  },
+  "has@h": {
+   "den": "has r"
+  },
+  "has@names": {
+   "den": "igloo"
+  },
+  "place-cut-beside@h": {
+   "den": "n"
+  },
+  "place-cut-beside@names": {
+   "den": "igloo"
+  },
+  "place-cut@h": {
+   "den": "n"
+  },
+  "place-cut@names": {
+   "den": "igloo"
+  },
+  "place-has@h": {
+   "core": "has",
+   "den": "not"
+  },
+  "place-has@names": {
+   "den": "igloo"
+  },
+  "policy-cut@h": {
+   "den": "n"
+  },
+  "policy-cut@names": {
+   "den": "igloo"
+  },
+  "unread-beside@h": {
+   "den": "sb"
+  },
+  "unread-beside@names": {
+   "den": "igloo"
+  },
+  "unread-cut@h": {
+   "den": "n"
+  },
+  "unread-cut@names": {
+   "den": "igloo"
+  },
+  "unread-deep@h": {
+   "den": "n"
+  },
+  "unread-deep@names": {
+   "den": "igloo"
+  },
+  "unread-finished@h": {
+   "den": "n"
+  },
+  "unread-finished@names": {
+   "den": "igloo"
+  },
+  "unread-in-it@h": {
+   "core": "r",
+   "den": "refused"
+  },
+  "unread-in-it@names": {
+   "core": "igloo",
+   "den": "refused"
+  },
+  "unread-option@h": {
+   "den": "n"
+  },
+  "unread-option@names": {
+   "den": "igloo"
+  },
+  "unread-value@h": {
+   "den": "n"
+  },
+  "unread-value@names": {
+   "den": "igloo"
+  },
+  "unread-whole@h": {
+   "den": "n"
+  },
+  "unread-whole@names": {
+   "den": "igloo"
+  },
+  "users@h": {
+   "den": "n r"
+  },
+  "users@names": {
+   "den": "igloo"
+  },
+  "wrong-argument@h": {
+   "den": ""
+  },
+  "wrong-argument@names": {
+   "den": "igloo"
+  },
+  "wrong-chain@h": {
+   "core": "refused",
+   "den": "r"
+  },
+  "wrong-chain@names": {
+   "den": "igloo"
+  },
+  "wrong-class@h": {
+   "den": ""
+  },
+  "wrong-class@names": {
+   "den": "igloo"
+  },
+  "wrong-include@h": {
+   "den": "refused"
+  },
+  "wrong-include@names": {
+   "den": "refused"
+  },
+  "wrong-name@h": {
+   "core": "refused",
+   "den": "refused"
+  },
+  "wrong-name@names": {
+   "core": "refused",
+   "den": "refused"
+  },
+  "wrong-two@h": {
+   "core": "refused",
+   "den": "r"
+  },
+  "wrong-two@names": {
+   "core": "refused",
+   "den": "igloo"
+  },
+  "wrong-value@h": {
+   "core": "refused",
+   "den": ""
+  },
+  "wrong-value@names": {
+   "core": "refused",
+   "den": "igloo"
+  }
+ },
+ "asked": {
+  "at-user@h": {
+   "den": "n"
+  },
+  "at-user@t": {
+   "den": "n own"
+  },
+  "beside-asker@h": {
+   "den": "n"
+  },
+  "beside-asker@t": {
+   "den": "own"
+  },
+  "beside-policy@h": {
+   "core": "hu n",
+   "den": "n"
+  },
+  "beside-policy@t": {
+   "core": "hu own",
+   "den": "own"
+  },
+  "beside-read@h": {
+   "den": "o"
+  },
+  "beside-read@t": {
+   "den": "own"
+  },
+  "brought@h": {
+   "core": "n",
+   "den": "n rg wk-h"
+  },
+  "brought@t": {
+   "den": "own"
+  },
+  "chain@h": {
+   "core": "n rg wk-h",
+   "den": "n"
+  },
+  "chain@t": {
+   "den": "own"
+  },
+  "condition@h": {
+   "den": "n"
+  },
+  "condition@t": {
+   "den": "own"
+  },
+  "given@h": {
+   "den": "n wk-h"
+  },
+  "given@t": {
+   "den": "own"
+  },
+  "giver@h": {
+   "den": "n"
+  },
+  "giver@t": {
+   "den": "own"
+  },
+  "header@h": {
+   "den": "n"
+  },
+  "header@t": {
+   "den": "own"
+  },
+  "needs-given@h": {
+   "core": "n",
+   "den": "refused"
+  },
+  "needs-given@t": {
+   "core": "own",
+   "den": "refused"
+  },
+  "ring-itself@h": {
+   "core": "refused",
+   "den": "n"
+  },
+  "ring-itself@t": {
+   "core": "refused",
+   "den": "own"
+  },
+  "ring-needs@h": {
+   "core": "refused",
+   "den": "n rg"
+  },
+  "ring-needs@t": {
+   "core": "refused",
+   "den": "own"
+  },
+  "ring-read@h": {
+   "core": "refused",
+   "den": "n rg"
+  },
+  "ring-read@t": {
+   "core": "refused",
+   "den": "own"
+  },
+  "ring-two@h": {
+   "core": "refused",
+   "den": "n"
+  },
+  "ring-two@t": {
+   "core": "refused",
+   "den": "own"
+  },
+  "value@h": {
+   "den": "n none"
+  },
+  "value@t": {
+   "den": "own"
+  },
+  "wrong-effect@h": {
+   "den": "refused"
+  },
+  "wrong-effect@t": {
+   "den": "refused"
+  },
+  "wrong-name@h": {
+   "den": "n o"
+  },
+  "wrong-name@t": {
+   "den": "own"
+  },
+  "wrong-reference@h": {
+   "core": "refused",
+   "den": "n o"
+  },
+  "wrong-reference@t": {
+   "core": "refused",
+   "den": "own"
+  }
+ },
  "called": {
   "at@h": {
    "den": "ok-2"
@@ -223,6 +946,7 @@
    "den": "n-ok"
   },
   "prov-same-twice@h": {
+   "core": "n-x",
    "den": "n-x n-x"
   },
   "prov-short@h": {
@@ -241,6 +965,25 @@
    "den": "n-ok"
   },
   "result@key": {
+   "core": {
+    "homeManager": {
+     "marks": [
+      "n-z"
+     ]
+    },
+    "meta": {
+     "denOf": {
+      "id": "den-call:271d3fe1912ad1c9d2a44bcb4ab78c76fbdb5a42d33df13dbd4691f58e748a63",
+      "of": "aspects:a/k",
+      "paths": null
+     }
+    },
+    "nixos": {
+     "marks": [
+      "n-z"
+     ]
+    }
+   },
    "den": {
     "homeManager": {
      "marks": [
@@ -255,6 +998,25 @@
    }
   },
   "result@prov": {
+   "core": {
+    "homeManager": {
+     "marks": [
+      "n-z"
+     ]
+    },
+    "meta": {
+     "denOf": {
+      "id": "den-call:6b4fc99f92a7a3e1c31c98fc8662a853b5ea67cf2835e617d5b5518481262682",
+      "of": "aspects:a/provides/make",
+      "paths": null
+     }
+    },
+    "nixos": {
+     "marks": [
+      "n-z"
+     ]
+    }
+   },
    "den": {
     "homeManager": {
      "marks": [
@@ -343,6 +1105,25 @@
    "den": true
   },
   "apply-lib@toF": {
+   "core": {
+    "homeManager": {
+     "marks": [
+      "n-q"
+     ]
+    },
+    "meta": {
+     "denOf": {
+      "id": "den-call:bdec1d8945864a8aca6acf88913b6858900d7219a92b04678e1310f93673c90d",
+      "of": "aspects:a/make",
+      "paths": null
+     }
+    },
+    "nixos": {
+     "marks": [
+      "n-q"
+     ]
+    }
+   },
    "den": {
     "homeManager": {
      "marks": [
@@ -567,6 +1348,789 @@
    "den": "ok-igloo"
   }
  },
+ "calls": {
+  "battery@h": {
+   "den": "own y"
+  },
+  "battery@t": {
+   "den": "own"
+  },
+  "by-policy@h": {
+   "den": "own"
+  },
+  "by-policy@t": {
+   "den": "own"
+  },
+  "by-user@h": {
+   "den": "own x"
+  },
+  "by-user@t": {
+   "den": "own"
+  },
+  "curried@h": {
+   "den": "own y"
+  },
+  "curried@t": {
+   "den": "own"
+  },
+  "default-ex@h": {
+   "den": "own x"
+  },
+  "default-ex@t": {
+   "den": "own"
+  },
+  "ful-maker@h": {
+   "den": "own"
+  },
+  "ful-maker@t": {
+   "den": "own"
+  },
+  "ful-nested@h": {
+   "den": "own"
+  },
+  "ful-nested@t": {
+   "den": "own"
+  },
+  "ful-two@h": {
+   "core": "own y",
+   "den": "own"
+  },
+  "ful-two@t": {
+   "den": "own"
+  },
+  "ful@h": {
+   "den": "own"
+  },
+  "ful@t": {
+   "den": "own"
+  },
+  "has-battery-maker@h": {
+   "den": "not"
+  },
+  "has-battery-maker@t": {
+   "den": "own"
+  },
+  "has-battery-other@h": {
+   "den": "not"
+  },
+  "has-battery-other@t": {
+   "den": "own"
+  },
+  "has-battery-policy@h": {
+   "den": "has"
+  },
+  "has-battery-policy@t": {
+   "den": "own"
+  },
+  "has-battery@h": {
+   "den": "has"
+  },
+  "has-battery@t": {
+   "den": "own"
+  },
+  "has-maker@h": {
+   "core": "has x",
+   "den": "not x"
+  },
+  "has-maker@t": {
+   "den": "own"
+  },
+  "has-named@h": {
+   "core": "has x",
+   "den": "refused"
+  },
+  "has-named@t": {
+   "den": "own"
+  },
+  "has-other@h": {
+   "core": "not x",
+   "den": "refused"
+  },
+  "has-other@t": {
+   "den": "own"
+  },
+  "in-aspect@h": {
+   "core": "own x",
+   "den": "own"
+  },
+  "in-aspect@t": {
+   "den": "own"
+  },
+  "in-fn@h": {
+   "core": "own",
+   "den": "own x"
+  },
+  "in-fn@t": {
+   "den": "own"
+  },
+  "includes-result@h": {
+   "den": "own"
+  },
+  "includes-result@t": {
+   "den": "own"
+  },
+  "kind@h": {
+   "core": "own",
+   "den": "own x"
+  },
+  "kind@t": {
+   "den": "own"
+  },
+  "nested-named@h": {
+   "den": "own y"
+  },
+  "nested-named@t": {
+   "den": "own"
+  },
+  "parent@h": {
+   "core": "own",
+   "den": "own x"
+  },
+  "parent@t": {
+   "den": "own"
+  },
+  "policy-maker@h": {
+   "core": "own",
+   "den": "own x"
+  },
+  "policy-maker@t": {
+   "den": "own"
+  },
+  "policy-pair-maker@h": {
+   "core": "own",
+   "den": "own x"
+  },
+  "policy-pair-maker@t": {
+   "den": "own"
+  },
+  "policy-pair@h": {
+   "den": "own y"
+  },
+  "policy-pair@t": {
+   "den": "own"
+  },
+  "policy-stat@h": {
+   "den": "own x"
+  },
+  "policy-stat@t": {
+   "den": "own"
+  },
+  "policy-two-maker@h": {
+   "core": "own",
+   "den": "own x y"
+  },
+  "policy-two-maker@t": {
+   "den": "own"
+  },
+  "policy-two@h": {
+   "den": "own y"
+  },
+  "policy-two@t": {
+   "den": "own"
+  },
+  "prov-maker@h": {
+   "core": "own",
+   "den": "own x"
+  },
+  "prov-maker@t": {
+   "den": "own"
+  },
+  "prov-nested@h": {
+   "den": "own"
+  },
+  "prov-nested@t": {
+   "den": "own"
+  },
+  "prov-parent@h": {
+   "core": "own",
+   "den": "own x"
+  },
+  "prov-parent@t": {
+   "den": "own"
+  },
+  "prov-two@h": {
+   "den": "own y"
+  },
+  "prov-two@t": {
+   "den": "own"
+  },
+  "renamed-both@h": {
+   "core": "own",
+   "den": "own x"
+  },
+  "renamed-both@t": {
+   "den": "own"
+  },
+  "renamed@h": {
+   "den": "own x"
+  },
+  "renamed@t": {
+   "den": "own"
+  },
+  "root-call@h": {
+   "den": "own"
+  },
+  "root-call@t": {
+   "den": "own"
+  },
+  "root-maker@h": {
+   "den": "own"
+  },
+  "root-maker@t": {
+   "den": "own"
+  },
+  "same-name@h": {
+   "den": "decl own"
+  },
+  "same-name@t": {
+   "den": "own"
+  },
+  "unnamed-asked@r": {
+   "den": "served"
+  },
+  "unnamed-beside@r": {
+   "den": "served"
+  },
+  "unnamed-excluded@r": {
+   "den": "served"
+  },
+  "when@h": {
+   "core": "own",
+   "den": "own x"
+  },
+  "when@t": {
+   "den": "own"
+  }
+ },
+ "classes": {
+  "alias-beside@d": {
+   "den": "W"
+  },
+  "alias-beside@host": {
+   "den": "c"
+  },
+  "alias-of-fn@d": {
+   "den": "W"
+  },
+  "alias-of-fn@host": {
+   "den": "c"
+  },
+  "alias-reserved@d": {
+   "den": "W"
+  },
+  "alias-reserved@host": {
+   "den": "c"
+  },
+  "alias-root-fn@d": {
+   "den": "W"
+  },
+  "alias-root-fn@host": {
+   "den": "c"
+  },
+  "alias-settings@d": {
+   "den": "W"
+  },
+  "alias-settings@host": {
+   "den": "c"
+  },
+  "alias@d": {
+   "den": "W"
+  },
+  "alias@host": {
+   "den": "c"
+  },
+  "battery@d": {
+   "den": "W"
+  },
+  "battery@host": {
+   "den": ""
+  },
+  "both-force@d": {
+   "den": "O"
+  },
+  "both-force@host": {
+   "den": ""
+  },
+  "both-same@d": {
+   "den": "W"
+  },
+  "both-same@host": {
+   "den": ""
+  },
+  "by-hosts@d": {
+   "den": "W"
+  },
+  "by-hosts@host": {
+   "den": "h-nixos"
+  },
+  "collision@free": {
+   "den": "served"
+  },
+  "collision@sys": {
+   "den": "refused"
+  },
+  "collision@typed": {
+   "den": "refused"
+  },
+  "default-way@d": {
+   "den": "W"
+  },
+  "default-way@host": {
+   "den": "d"
+  },
+  "edited-fn@d": {
+   "den": "W"
+  },
+  "edited-fn@host": {
+   "den": "e w"
+  },
+  "entity@d": {
+   "den": "W"
+  },
+  "entity@host": {
+   "den": "h"
+  },
+  "ful-aspect@d": {
+   "den": "F"
+  },
+  "ful-aspect@host": {
+   "den": ""
+  },
+  "ful-under@d": {
+   "den": "F"
+  },
+  "ful-under@host": {
+   "den": "sib"
+  },
+  "ful-way@d": {
+   "den": "F"
+  },
+  "ful-way@host": {
+   "den": "w"
+  },
+  "ful@d": {
+   "den": "F"
+  },
+  "ful@host": {
+   "den": ""
+  },
+  "has@h": {
+   "core": "has",
+   "den": "not"
+  },
+  "has@t": {
+   "den": "own"
+  },
+  "in-fn@d": {
+   "den": "none"
+  },
+  "in-fn@host": {
+   "den": "g"
+  },
+  "in-module@d": {
+   "den": "none"
+  },
+  "in-module@host": {
+   "den": "g"
+  },
+  "on-aspect@d": {
+   "den": "W"
+  },
+  "on-aspect@host": {
+   "den": "g"
+  },
+  "parent@d": {
+   "den": "W"
+  },
+  "parent@host": {
+   "den": "h"
+  },
+  "policy-default@h": {
+   "den": "igloo"
+  },
+  "policy-default@t": {
+   "den": "own"
+  },
+  "policy-in-fn@h": {
+   "den": "igloo"
+  },
+  "policy-in-fn@t": {
+   "den": "own"
+  },
+  "policy-inc@d": {
+   "den": "W"
+  },
+  "policy-inc@host": {
+   "den": "child"
+  },
+  "policy-nested@h": {
+   "den": "igloo"
+  },
+  "policy-nested@t": {
+   "den": "own"
+  },
+  "policy-provided@h": {
+   "den": "igloo"
+  },
+  "policy-provided@t": {
+   "den": "own"
+  },
+  "raw-none@k": {
+   "den": "{}"
+  },
+  "routed-fn@d": {
+   "den": "W"
+  },
+  "routed-fn@host": {
+   "den": "w-igloo"
+  },
+  "routed-in-fn@d": {
+   "den": "W"
+  },
+  "routed-in-fn@host": {
+   "den": "w-igloo"
+  },
+  "routed-nested@d": {
+   "den": "W"
+  },
+  "routed-nested@host": {
+   "den": "w"
+  },
+  "routed-stated@d": {
+   "den": "W"
+  },
+  "routed-stated@host": {
+   "den": "w-igloo"
+  },
+  "routed-user@d": {
+   "den": "W"
+  },
+  "routed-user@host": {
+   "den": ""
+  },
+  "routed@d": {
+   "den": "W"
+  },
+  "routed@host": {
+   "den": "w"
+  },
+  "strict@d": {
+   "den": "W"
+  },
+  "strict@host": {
+   "den": "w"
+  },
+  "two-files@d": {
+   "den": "W"
+  },
+  "two-files@host": {
+   "den": "X"
+  },
+  "two@d": {
+   "den": "Z"
+  },
+  "two@host": {
+   "den": ""
+  },
+  "under@d": {
+   "den": "W"
+  },
+  "under@host": {
+   "den": "sib"
+  },
+  "way-list@d": {
+   "den": "W"
+  },
+  "way-list@host": {
+   "den": "l l2"
+  },
+  "whole@d": {
+   "den": "W"
+  },
+  "whole@host": {
+   "den": "x"
+  }
+ },
+ "guards": {
+  "adapted-absent@h": {
+   "den": " null"
+  },
+  "adapted-config@h": {
+   "core": "r null",
+   "den": "refused"
+  },
+  "adapted-deeper@h": {
+   "core": "refused",
+   "den": "refused"
+  },
+  "adapted-here@h": {
+   "den": "r null"
+  },
+  "adapted-merged@h": {
+   "core": "r null",
+   "den": "refused"
+  },
+  "adapted-no@h": {
+   "den": " null"
+  },
+  "adapted-off@h": {
+   "core": " null",
+   "den": "refused"
+  },
+  "adapted-text@h": {
+   "core": "refused",
+   "den": "refused"
+  },
+  "adapted-wrapped@h": {
+   "core": "r null",
+   "den": "refused"
+  },
+  "adapted-yes@h": {
+   "den": "r null"
+  },
+  "flat-absent@h": {
+   "den": " null"
+  },
+  "flat-config@h": {
+   "core": "r null",
+   "den": "refused"
+  },
+  "flat-deeper@h": {
+   "core": "refused",
+   "den": "refused"
+  },
+  "flat-here@h": {
+   "den": "r null"
+  },
+  "flat-merged@h": {
+   "core": "r null",
+   "den": "refused"
+  },
+  "flat-no@h": {
+   "den": " null"
+  },
+  "flat-off@h": {
+   "core": " null",
+   "den": "refused"
+  },
+  "flat-text@h": {
+   "core": "refused",
+   "den": "refused"
+  },
+  "flat-wrapped@h": {
+   "core": "r null",
+   "den": "refused"
+  },
+  "flat-yes@h": {
+   "den": "r null"
+  },
+  "path-config@h": {
+   "core": " [\"r\"]",
+   "den": "refused"
+  },
+  "path-here@h": {
+   "den": " [\"r\"]"
+  },
+  "path-merged@h": {
+   "core": " [\"r\"]",
+   "den": "refused"
+  },
+  "path-wrapped@h": {
+   "core": " [\"r\"]",
+   "den": "refused"
+  },
+  "path-yes@h": {
+   "den": " [\"r\"]"
+  }
+ },
+ "lists": {
+  "by-asp-list@h": {
+   "den": "igloo r"
+  },
+  "by-asp-list@t": {
+   "den": "own"
+  },
+  "by-asp-plain@h": {
+   "den": "r r"
+  },
+  "by-asp-plain@t": {
+   "den": "own"
+  },
+  "by-asp-two@h": {
+   "den": "igloo r r"
+  },
+  "by-asp-two@t": {
+   "den": "own"
+  },
+  "by-ful-list@h": {
+   "den": "igloo r"
+  },
+  "by-ful-list@t": {
+   "den": "own"
+  },
+  "by-ful-plain@h": {
+   "den": "r r"
+  },
+  "by-ful-plain@t": {
+   "den": "own"
+  },
+  "by-ful-two@h": {
+   "den": "igloo r r"
+  },
+  "by-ful-two@t": {
+   "den": "own"
+  },
+  "ful-empty@h": {
+   "den": ""
+  },
+  "ful-empty@t": {
+   "den": "own"
+  },
+  "ful-list-both@h": {
+   "den": "igloo tux"
+  },
+  "ful-list-both@t": {
+   "den": "own"
+  },
+  "ful-list-lib@h": {
+   "den": "b-igloo igloo"
+  },
+  "ful-list-lib@t": {
+   "den": "own"
+  },
+  "ful-list@h": {
+   "den": "igloo r"
+  },
+  "ful-list@t": {
+   "den": "own"
+  },
+  "ful-merge-both@h": {
+   "den": "igloo tux"
+  },
+  "ful-merge-both@t": {
+   "den": "own"
+  },
+  "ful-merge@h": {
+   "den": "igloo r"
+  },
+  "ful-merge@t": {
+   "den": "own"
+  },
+  "ful-user@h": {
+   "den": "tux"
+  },
+  "ful-user@t": {
+   "den": "own"
+  },
+  "in-empty@h": {
+   "den": ""
+  },
+  "in-empty@t": {
+   "den": "own"
+  },
+  "in-list-both@h": {
+   "den": "igloo tux"
+  },
+  "in-list-both@t": {
+   "den": "own"
+  },
+  "in-list-lib@h": {
+   "den": "b-igloo igloo"
+  },
+  "in-list-lib@t": {
+   "den": "own"
+  },
+  "in-list@h": {
+   "den": "igloo r"
+  },
+  "in-list@t": {
+   "den": "own"
+  },
+  "in-merge-both@h": {
+   "den": "igloo tux"
+  },
+  "in-merge-both@t": {
+   "den": "own"
+  },
+  "in-merge@h": {
+   "den": "igloo r"
+  },
+  "in-merge@t": {
+   "den": "own"
+  },
+  "in-user@h": {
+   "den": "tux"
+  },
+  "in-user@t": {
+   "den": "own"
+  },
+  "job-asp-list@h": {
+   "den": "j-j r"
+  },
+  "job-asp-list@t": {
+   "den": "own"
+  },
+  "job-asp-plain@h": {
+   "den": "r r"
+  },
+  "job-asp-plain@t": {
+   "den": "own"
+  },
+  "job-ful-list@h": {
+   "den": "j-j r"
+  },
+  "job-ful-list@t": {
+   "den": "own"
+  },
+  "job-ful-plain@h": {
+   "den": "r r"
+  },
+  "job-ful-plain@t": {
+   "den": "own"
+  },
+  "top-empty@h": {
+   "den": ""
+  },
+  "top-empty@t": {
+   "den": "own"
+  },
+  "top-list-both@h": {
+   "den": "igloo tux"
+  },
+  "top-list-both@t": {
+   "den": "own"
+  },
+  "top-list-lib@h": {
+   "den": "b-igloo igloo"
+  },
+  "top-list-lib@t": {
+   "den": "own"
+  },
+  "top-list@h": {
+   "den": "igloo r"
+  },
+  "top-list@t": {
+   "den": "own"
+  },
+  "top-merge-both@h": {
+   "den": "igloo tux"
+  },
+  "top-merge-both@t": {
+   "den": "own"
+  },
+  "top-merge@h": {
+   "den": "igloo r"
+  },
+  "top-merge@t": {
+   "den": "own"
+  },
+  "top-user@h": {
+   "den": "tux"
+  },
+  "top-user@t": {
+   "den": "own"
+  }
+ },
  "meetings": {
   "changed-bundle@host": {
    "den": "b-plain"
@@ -758,6 +2322,664 @@
   },
   "set-mixed-class@host": {
    "den": "opt"
+  }
+ },
+ "namespaces": {
+  "again@h": {
+   "den": "l o1 o2"
+  },
+  "again@m": {
+   "den": "[\"o2\",\"o1\",\"l\"]"
+  },
+  "aspect-edited@h": {
+   "den": "a b"
+  },
+  "aspect-fn@h": {
+   "den": "b igloo"
+  },
+  "aspect-fn@r": {
+   "core": "{\"imports\":[{\"imports\":[{\"marks\":[\"b\"]}]},{\"imports\":[{}]}]}",
+   "den": "{\"marks\":[\"b\"]}"
+  },
+  "aspect-imported@h": {
+   "den": "a b"
+  },
+  "aspect-reused@h": {
+   "den": "a b"
+  },
+  "aspect-same@h": {
+   "den": "a b"
+  },
+  "aspect-same@r": {
+   "den": "{\"marks\":[\"a\",\"b\"]}"
+  },
+  "aspect@h": {
+   "den": "a"
+  },
+  "aspect@r": {
+   "den": "{\"marks\":[\"a\"],\"services\":{\"x\":1}}"
+  },
+  "before@h": {
+   "den": "x"
+  },
+  "before@r": {
+   "den": "{\"marks\":[\"x\"]}"
+  },
+  "before@t": {
+   "den": "own"
+  },
+  "fn-config@h": {
+   "den": "cf"
+  },
+  "fn-config@r": {
+   "den": "\"fn:config,lib\""
+  },
+  "fn-config@t": {
+   "den": "own"
+  },
+  "fn-two@h": {
+   "den": "a igloo"
+  },
+  "fn-two@r": {
+   "core": "{\"imports\":[\"fn:host\"],\"marks\":[\"a\"]}",
+   "den": "{\"marks\":[\"a\"]}"
+  },
+  "fn-two@t": {
+   "den": "own"
+  },
+  "fn@h": {
+   "den": "igloo"
+  },
+  "fn@r": {
+   "den": "\"fn:host\""
+  },
+  "fn@t": {
+   "den": "own"
+  },
+  "force-in@h": {
+   "den": "f"
+  },
+  "force-in@r": {
+   "core": "{\"marks\":[\"f\"]}",
+   "den": "{\"marks\":{\"_type\":\"override\",\"content\":[\"f\"],\"priority\":50}}"
+  },
+  "force-in@t": {
+   "den": "own"
+  },
+  "force@h": {
+   "den": "f"
+  },
+  "force@r": {
+   "den": "{\"marks\":[\"f\"]}"
+  },
+  "force@t": {
+   "den": "own"
+  },
+  "home@r": {
+   "den": "{\"marks\":[\"hm\"]}"
+  },
+  "home@t": {
+   "den": "hm own"
+  },
+  "imported@h": {
+   "den": "a a b b"
+  },
+  "imported@r": {
+   "den": "{\"marks\":[\"b\",\"a\"]}"
+  },
+  "imported@t": {
+   "den": "own"
+  },
+  "list-two@h": {
+   "den": "a l1"
+  },
+  "list-two@r": {
+   "core": "{\"imports\":[{\"imports\":[{\"marks\":[\"l1\"]}]}],\"marks\":[\"a\"]}",
+   "den": "{\"marks\":[\"a\"]}"
+  },
+  "list-two@t": {
+   "den": "own"
+  },
+  "list@h": {
+   "den": "l1 l2"
+  },
+  "list@r": {
+   "core": "[{\"marks\":[\"l1\"]},{\"marks\":[\"l2\"]}]",
+   "den": "{}"
+  },
+  "list@t": {
+   "den": "own"
+  },
+  "marks@h": {
+   "den": "a"
+  },
+  "marks@r": {
+   "den": "{\"marks\":[\"a\"]}"
+  },
+  "marks@t": {
+   "den": "own"
+  },
+  "merge-in@h": {
+   "den": "x y"
+  },
+  "merge-in@r": {
+   "den": "{\"marks\":{\"_type\":\"merge\",\"contents\":[[\"x\"],[\"y\"]]}}"
+  },
+  "merge-in@t": {
+   "den": "own"
+  },
+  "merge@h": {
+   "den": "x y"
+  },
+  "merge@r": {
+   "den": "{\"marks\":[\"x\",\"y\"]}"
+  },
+  "merge@t": {
+   "den": "own"
+  },
+  "module@h": {
+   "den": "c im"
+  },
+  "module@r": {
+   "den": "{\"config\":{\"marks\":[\"c\"]},\"imports\":[{\"marks\":[\"im\"]}]}"
+  },
+  "module@t": {
+   "den": "own"
+  },
+  "nested@h": {
+   "den": "n"
+  },
+  "nested@r": {
+   "den": "{\"marks\":[\"n\"]}"
+  },
+  "off-two@h": {
+   "den": "a"
+  },
+  "off-two@r": {
+   "den": "{\"marks\":[\"a\"]}"
+  },
+  "off-two@t": {
+   "den": "own"
+  },
+  "on-two@h": {
+   "den": "a i"
+  },
+  "on-two@r": {
+   "den": "{\"marks\":[\"a\",\"i\"]}"
+  },
+  "on-two@t": {
+   "den": "own"
+  },
+  "on@h": {
+   "den": "i"
+  },
+  "on@r": {
+   "den": "{\"marks\":[\"i\"]}"
+  },
+  "on@t": {
+   "den": "own"
+  },
+  "one@h": {
+   "den": ""
+  },
+  "one@r": {
+   "den": "{\"services\":{\"openssh\":{\"enable\":true}}}"
+  },
+  "one@t": {
+   "den": "own"
+  },
+  "options@h": {
+   "den": ""
+  },
+  "options@r": {
+   "den": "{\"options\":{\"foo\":{\"_type\":\"option\",\"default\":1}}}"
+  },
+  "options@t": {
+   "den": "own"
+  },
+  "provided@h": {
+   "den": "n"
+  },
+  "provided@r": {
+   "den": "{\"marks\":[\"n\"]}"
+  },
+  "reused-two@h": {
+   "den": "a a"
+  },
+  "reused-two@r": {
+   "den": "{\"marks\":[\"a\"],\"services\":{\"x\":1}}"
+  },
+  "reused-two@t": {
+   "den": "own"
+  },
+  "reused@h": {
+   "den": "a a"
+  },
+  "reused@r": {
+   "den": "{\"marks\":[\"a\"]}"
+  },
+  "reused@t": {
+   "den": "own"
+  },
+  "space@b": {
+   "den": "[\"a\"]"
+  },
+  "space@h": {
+   "den": "a"
+  },
+  "space@r": {
+   "den": "{\"marks\":[\"a\"],\"services\":{\"x\":1}}"
+  },
+  "sub@h": {
+   "den": ""
+  },
+  "sub@r": {
+   "den": "{\"home-manager\":{\"users\":{\"tux\":{\"marks\":[\"s\"]}}}}"
+  },
+  "sub@t": {
+   "den": "own s s"
+  },
+  "three@h": {
+   "den": "a b c"
+  },
+  "three@r": {
+   "den": "{\"marks\":[\"c\",\"b\",\"a\"]}"
+  },
+  "three@t": {
+   "den": "own"
+  },
+  "throwing-beside@r": {
+   "den": "[\"a\"]"
+  },
+  "two-deep@h": {
+   "den": "k"
+  },
+  "two-deep@r": {
+   "den": "{\"a\":{\"b\":{\"c\":1,\"d\":2}},\"marks\":[\"k\"]}"
+  },
+  "two-deep@t": {
+   "den": "own"
+  },
+  "two-same@h": {
+   "den": "a b"
+  },
+  "two-same@r": {
+   "den": "{\"marks\":[\"b\",\"a\"]}"
+  },
+  "two-same@t": {
+   "den": "own"
+  },
+  "two@h": {
+   "den": "a"
+  },
+  "two@r": {
+   "den": "{\"marks\":[\"a\"],\"services\":{\"x\":1}}"
+  },
+  "two@t": {
+   "den": "own"
+  }
+ },
+ "occurrences": {
+  "aside-placed-host-excludes@h": {
+   "core": "i",
+   "den": "i part"
+  },
+  "aside-placed-other-excluded@h": {
+   "den": "i part"
+  },
+  "aside-placed-user-excludes@h": {
+   "core": "i",
+   "den": "i part"
+  },
+  "aside-placed@h": {
+   "den": "i part"
+  },
+  "brings-content@h": {
+   "den": "n"
+  },
+  "brings-itself@h": {
+   "core": "refused",
+   "den": "n"
+  },
+  "call-changed@h": {
+   "den": ""
+  },
+  "call-data@h": {
+   "den": "q-x"
+  },
+  "call-equal@h": {
+   "core": "k-y",
+   "den": ""
+  },
+  "call-excludes-undeclared@h": {
+   "core": "e-x",
+   "den": "e-x e-x"
+  },
+  "call-has-equal@h": {
+   "den": "has k-x"
+  },
+  "call-has-other@h": {
+   "core": "k-x not",
+   "den": "has k-x"
+  },
+  "call-has-provided@h": {
+   "core": "has p-x",
+   "den": "not p-x"
+  },
+  "call-has@h": {
+   "den": "has k-x"
+  },
+  "call-kind-function@h": {
+   "den": ""
+  },
+  "call-maker@h": {
+   "den": ""
+  },
+  "call-one-name@h": {
+   "core": "o-2",
+   "den": ""
+  },
+  "call-policies@h": {
+   "den": "k-x"
+  },
+  "call-two-changed@h": {
+   "core": "ed k-x k-x",
+   "den": "ed k-x"
+  },
+  "call-two-cut@h": {
+   "core": "in n",
+   "den": "in"
+  },
+  "call-two-parts@h": {
+   "den": "f-x-igloo g-x in-x"
+  },
+  "call-two-provided@h": {
+   "core": "p-x",
+   "den": "p-x p-x"
+  },
+  "call-two@h": {
+   "den": "k-x"
+  },
+  "call-user-policy@h": {
+   "den": ""
+  },
+  "call-users-own@h": {
+   "den": "x-amy x-tux"
+  },
+  "call-users@h": {
+   "core": "k-x",
+   "den": "k-x k-x"
+  },
+  "copy-above@h": {
+   "den": ""
+  },
+  "copy-has@h": {
+   "den": "ed has"
+  },
+  "copy-includes@h": {
+   "den": ""
+  },
+  "copy-itself@h": {
+   "den": ""
+  },
+  "copy-named-above@h": {
+   "den": ""
+  },
+  "copy-named-itself@h": {
+   "den": "part"
+  },
+  "copy-user-policy@h": {
+   "den": ""
+  },
+  "given-function@h": {
+   "den": "g-amy g-tux"
+  },
+  "given-jobs@h": {
+   "den": "f-j1 f-j2"
+  },
+  "given-name@h": {
+   "den": "k-amy k-tux"
+  },
+  "given-users@h": {
+   "den": "f-amy f-tux"
+  },
+  "path-after-text@h": {
+   "core": "src/a src/a",
+   "den": "src/a"
+  },
+  "path-after-text@s": {
+   "core": "stands",
+   "den": "text"
+  },
+  "path-and-text@h": {
+   "core": "src/a src/a",
+   "den": "src/a"
+  },
+  "path-and-text@s": {
+   "den": "stands"
+  },
+  "path-class-function-turned@h": {
+   "core": "src/a src/a",
+   "den": "src/a"
+  },
+  "path-class-function-turned@s": {
+   "core": "stands",
+   "den": "text"
+  },
+  "path-class-function@h": {
+   "core": "src/a src/a",
+   "den": "src/a"
+  },
+  "path-class-function@s": {
+   "den": "stands"
+  },
+  "path-each@h": {
+   "core": "src/a src/a src/b src/b",
+   "den": "src/a src/b"
+  },
+  "path-each@s": {
+   "core": "stands",
+   "den": "text"
+  },
+  "path-excluded-both@h": {
+   "den": ""
+  },
+  "path-excluded-both@s": {
+   "den": "stands"
+  },
+  "path-excluded-text@h": {
+   "den": ""
+  },
+  "path-excluded-text@s": {
+   "den": "stands"
+  },
+  "path-excluded@h": {
+   "core": "src/b",
+   "den": ""
+  },
+  "path-excluded@s": {
+   "den": "stands"
+  },
+  "path-in-list@h": {
+   "den": "src/a"
+  },
+  "path-in-list@s": {
+   "den": "stands"
+  },
+  "path-in-set-other@h": {
+   "core": "src/a src/b",
+   "den": "src/a"
+  },
+  "path-in-set-other@s": {
+   "den": "stands"
+  },
+  "path-in-set@h": {
+   "den": "src/a"
+  },
+  "path-in-set@s": {
+   "den": "stands"
+  },
+  "path-inner-function-turned@h": {
+   "core": "src/a src/a",
+   "den": "src/a"
+  },
+  "path-inner-function-turned@s": {
+   "core": "stands",
+   "den": "text"
+  },
+  "path-inner-function@h": {
+   "core": "src/a src/a",
+   "den": "src/a"
+  },
+  "path-inner-function@s": {
+   "den": "stands"
+  },
+  "path-inner@h": {
+   "core": "src/a src/a",
+   "den": "src/a"
+  },
+  "path-inner@s": {
+   "core": "stands",
+   "den": "text"
+  },
+  "path-other-object@h": {
+   "core": "other/a src/a",
+   "den": "src/a"
+  },
+  "path-other-object@s": {
+   "den": "stands"
+  },
+  "path-other@h": {
+   "core": "src/a src/b",
+   "den": "src/a"
+  },
+  "path-other@s": {
+   "den": "stands"
+  },
+  "path-policies-turned@h": {
+   "core": "src/a src/a",
+   "den": "src/a"
+  },
+  "path-policies-turned@s": {
+   "core": "stands",
+   "den": "text"
+  },
+  "path-policies@h": {
+   "core": "src/a src/a",
+   "den": "src/a"
+  },
+  "path-policies@s": {
+   "core": "stands",
+   "den": "text"
+  },
+  "path-two@h": {
+   "den": "src/a"
+  },
+  "path-two@s": {
+   "den": "stands"
+  },
+  "path-users@h": {
+   "den": "src/a src/a"
+  },
+  "path-users@s": {
+   "den": "stands"
+  },
+  "ring-call@h": {
+   "core": "refused",
+   "den": "r"
+  },
+  "ring-part@h": {
+   "core": "refused",
+   "den": "r"
+  },
+  "ring-settings@h": {
+   "core": "refused",
+   "den": "r"
+  },
+  "sealed-beside@b": {
+   "den": "b"
+  },
+  "sealed-beside@h": {
+   "core": "refused",
+   "den": ""
+  },
+  "sealed-entity@h": {
+   "core": "h-igloo h-igloo",
+   "den": "h-igloo"
+  },
+  "sealed-function@b": {
+   "den": "b"
+  },
+  "sealed-function@h": {
+   "core": "refused",
+   "den": ""
+  },
+  "sealed-maker@h": {
+   "den": ""
+  },
+  "sealed-named@h": {
+   "core": "refused",
+   "den": ""
+  },
+  "sealed-two@h": {
+   "core": "s-x s-x",
+   "den": "s-x"
+  },
+  "sealed-user@b": {
+   "den": "b"
+  },
+  "sealed-user@h": {
+   "core": "refused",
+   "den": ""
+  },
+  "settings-above@h": {
+   "den": ""
+  },
+  "settings-deep@h": {
+   "den": ""
+  },
+  "settings-itself@h": {
+   "den": "part"
+  },
+  "settings-kind@h": {
+   "den": ""
+  },
+  "settings-policy@h": {
+   "den": ""
+  },
+  "settings-provided@h": {
+   "den": ""
+  },
+  "settings-role@h": {
+   "den": "n"
+  },
+  "settings-users@h": {
+   "den": "part set"
+  },
+  "unlike-float@h": {
+   "core": "float int",
+   "den": "int"
+  },
+  "unread-content-listed@h": {
+   "den": "uc-x"
+  },
+  "unread-content@h": {
+   "den": "uc-x"
+  },
+  "unread-maker@h": {
+   "den": ""
+  },
+  "unread-one@h": {
+   "core": "ko-x",
+   "den": "refused"
+  },
+  "unread-policy@h": {
+   "core": "ko-x",
+   "den": "refused"
+  },
+  "unread-two@h": {
+   "core": "ko-x ko-x",
+   "den": "refused"
   }
  },
  "provided": {
@@ -1570,11 +3792,11 @@
  "settings": {
   "apply@host": {
    "core": "{\"e\":30}",
-   "den": "refused"
+   "den": "{\"e\":3}"
   },
   "coerced@host": {
    "core": "{\"e\":\"3\"}",
-   "den": "refused"
+   "den": "{\"e\":3}"
   },
   "default@host": {
    "core": "{\"port\":80}",
@@ -1582,43 +3804,38 @@
   },
   "deferred@host": {
    "core": "[\"imports\"]",
-   "den": "refused"
+   "den": "[\"x\"]"
   },
   "either@host": {
-   "core": "{\"e\":3}",
-   "den": "refused"
+   "den": "{\"e\":3}"
   },
   "force@host": {
-   "core": "{\"a\":3}",
-   "den": "refused"
+   "den": "{\"a\":3}"
   },
   "freeform@host": {
    "core": "{\"a\":1,\"z\":3}",
-   "den": "refused"
+   "den": "{\"z\":3}"
   },
   "function@host": {
    "core": "{\"a\":5,\"b\":6}",
-   "den": "refused"
+   "den": "{\"a\":5}"
   },
   "if-@host": {
    "core": "{\"a\":1,\"b\":2}",
-   "den": "refused"
+   "den": "{\"b\":2}"
   },
   "imports@host": {
    "core": "{\"a\":4}",
    "den": "refused"
   },
   "lists@host": {
-   "core": "{\"l\":[\"a\",\"b\"]}",
-   "den": "refused"
+   "den": "{\"l\":[\"a\",\"b\"]}"
   },
   "merge-lists@host": {
-   "core": "{\"l\":[1,2,3]}",
-   "den": "refused"
+   "den": "{\"l\":[1,2,3]}"
   },
   "module-over@host": {
-   "core": "{\"port\":83}",
-   "den": "refused"
+   "den": "{\"port\":83}"
   },
   "module@host": {
    "core": "{\"port\":82}",
@@ -1626,19 +3843,18 @@
   },
   "nested@host": {
    "core": "{\"web\":{\"b\":2,\"deep\":{\"a\":9}}}",
-   "den": "refused"
+   "den": "{\"web\":{\"deep\":{\"a\":9}}}"
   },
   "none@host": {
    "core": "{\"port\":80}",
-   "den": "refused"
+   "den": "{}"
   },
   "nullor@host": {
    "core": "{\"e\":null}",
    "den": "refused"
   },
   "package@host": {
-   "core": "{\"e\":{\"a\":[1],\"b\":{\"c\":\"x\"}}}",
-   "den": "refused"
+   "den": "{\"e\":{\"a\":[1],\"b\":{\"c\":\"x\"}}}"
   },
   "read-only@host": {
    "core": "{\"e\":1}",
@@ -1650,31 +3866,119 @@
   },
   "submodule@host": {
    "core": "{\"s\":{\"x\":{\"n\":1},\"y\":{\"n\":2}}}",
-   "den": "refused"
+   "den": "{\"s\":{\"x\":{},\"y\":{\"n\":2}}}"
   },
   "two-attrs@host": {
    "core": "{\"e\":{\"x\":[1,2],\"y\":[3]}}",
-   "den": "refused"
+   "den": "{\"e\":{\"x\":[2],\"y\":[3]}}"
   },
   "two-forced@host": {
    "core": "{\"e\":1}",
-   "den": "refused"
+   "den": "{\"e\":2}"
   },
   "two-foreign@host": {
    "core": "{\"e\":3}",
-   "den": "refused"
+   "den": "{\"e\":2}"
   },
   "two-lines@host": {
    "core": "{\"l\":\"a\\nb\"}",
-   "den": "refused"
+   "den": "{\"l\":\"b\"}"
   },
   "two-submodule@host": {
    "core": "{\"e\":{\"m\":[2,1],\"n\":4}}",
-   "den": "refused"
+   "den": "{\"e\":{\"m\":[2],\"n\":4}}"
   },
   "typed@host": {
-   "core": "{\"port\":81}",
-   "den": "refused"
+   "den": "{\"port\":81}"
+  }
+ },
+ "unlike": {
+  "default-content@h": {
+   "core": "c",
+   "den": "c c c"
+  },
+  "default-content@t": {
+   "den": "c own"
+  },
+  "default-function@h": {
+   "core": "f",
+   "den": "f f f"
+  },
+  "default-function@t": {
+   "den": "f own"
+  },
+  "default-policy@h": {
+   "core": "h h h",
+   "den": "h h"
+  },
+  "default-policy@t": {
+   "den": "h own"
+  },
+  "has-empty@h": {
+   "core": "has",
+   "den": "not"
+  },
+  "has-empty@t": {
+   "den": "own"
+  },
+  "has-role@h": {
+   "den": "has n"
+  },
+  "has-role@t": {
+   "den": "own"
+  },
+  "job-home@h": {
+   "den": "n"
+  },
+  "job-home@t": {
+   "core": "n own",
+   "den": "own"
+  },
+  "stops-excluded@h": {
+   "core": "refused",
+   "den": "m"
+  },
+  "stops-excluded@t": {
+   "core": "refused",
+   "den": "m own"
+  },
+  "stops-itself@h": {
+   "core": "refused",
+   "den": "o"
+  },
+  "stops-itself@t": {
+   "core": "refused",
+   "den": "o own"
+  },
+  "stops-role-two@h": {
+   "core": "refused",
+   "den": "o"
+  },
+  "stops-role-two@t": {
+   "core": "refused",
+   "den": "o own"
+  },
+  "stops-role@h": {
+   "core": "refused",
+   "den": "o"
+  },
+  "stops-role@t": {
+   "core": "refused",
+   "den": "o own"
+  },
+  "users-function@h": {
+   "core": "f",
+   "den": "f f"
+  },
+  "users-function@t": {
+   "den": "f own"
+  },
+  "users-policy@h": {
+   "core": "h h",
+   "den": "h"
+  },
+  "users-policy@t": {
+   "den": "h own"
   }
  }
 }

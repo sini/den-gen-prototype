@@ -1,7 +1,6 @@
 { denTest, ... }: {
   flake.tests.registrant.test-both = denTest (
     { den, igloo, ... }: {
-      den.migrations.user-host-content.acknowledged = true;
       den.hosts.x86_64-linux.igloo.users.tux.classes = [ "homeManager" ];
       den.aspects.tux.homeManager.home.stateVersion = "25.11";
       den.policies.outer = { host, user, ... }: [

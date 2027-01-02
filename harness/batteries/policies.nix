@@ -117,7 +117,7 @@ let
         aspect.admits = rules;
       };
       native =
-        if key == "user-aspects" then b.effects.user-aspects false null else b.user-attributes.publish { };
+        if key == "user-aspects" then b.effects.user-aspects null else b.user-attributes.publish { };
     in
     on (body d.batteries.${key}) native context;
   exposure =
@@ -193,13 +193,7 @@ in
     in
     pair (primary selected c) (primary b.effects.primary-user c);
   osReceiver = pair (receiver d.policies.user-to-host.fn) (receiver b.os-user.default);
-  mutualInert = on d.batteries.mutual-provider.fn (b.effects.mutual-provider false) ctx;
-  mutualTransition =
-    on d.batteries.mutual-provider.__transitionDefaultPolicy.fn (b.effects.mutual-provider true)
-      atHost;
-  usersTransition =
-    on d.batteries.user-aspects.__transitionDefaultPolicy.fn (b.effects.user-aspects true null)
-      atHost;
+  mutualInert = on d.batteries.mutual-provider.fn (b.effects.mutual-provider) ctx;
   denyUsers = decision "user-aspects" { deny = [ d.batteries.user-aspects ]; };
   denyAttributes = decision "user-attributes" { deny = [ d.batteries.user-attributes ]; };
   closedUsers = decision "user-aspects" { default = "deny"; };
@@ -233,12 +227,12 @@ in
   host = on (body d.batteries.host-aspects) b.host-aspects ctx;
   fallback = on (body d.batteries.host-aspects) b.host-aspects (ctx // { user = { }; });
   pipeline = pair (flake (body d.batteries.flake-scope)) (flake b.flake-scope);
-  mutual = on d.batteries.mutual-provider.fn (b.effects.mutual-provider false) atHost;
-  userAccept = on (body d.batteries.user-aspects) (b.effects.user-aspects false null) atHost;
-  userSelect = on (body (d.batteries.user-aspects { users = [ "u" ]; })) (b.effects.user-aspects false
+  mutual = on d.batteries.mutual-provider.fn (b.effects.mutual-provider) atHost;
+  userAccept = on (body d.batteries.user-aspects) (b.effects.user-aspects null) atHost;
+  userSelect = on (body (d.batteries.user-aspects { users = [ "u" ]; })) (b.effects.user-aspects
     [ "u" ]
   ) atHost;
-  userInert = on (body d.batteries.user-aspects) (b.effects.user-aspects false null) ctx;
+  userInert = on (body d.batteries.user-aspects) (b.effects.user-aspects null) ctx;
   os = cmpRoute d.policies.os-to-host.fn b.os-class.default ctx;
   osSynthetic = cmpRoute d.policies.os-to-host.fn b.os-class.default { host = { }; };
   user = cmpRoute d.policies.user-to-host.fn b.os-user.default ctx;

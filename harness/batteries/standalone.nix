@@ -90,7 +90,6 @@ let
         ++ order [
           {
             den.homes.${sys}.${name} = host;
-            den.migrations.user-host-content.acknowledged = true;
           }
           ({ den, ... }: {
             den.aspects.tux = common // {

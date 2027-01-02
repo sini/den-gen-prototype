@@ -39,7 +39,6 @@ let
             den.classes.sheet.description = "a sheet";
             den.classes.other.description = "another";
             den.schema = lib.genAttrs [ "job" "step" "guest" "env" ] (_: { isEntity = true; });
-            den.migrations.user-host-content.acknowledged = true;
             den.hosts.${x}.igloo.users.tux = { };
             den.policies = {
               job = _: [ (p.resolve.to "job" { job.name = "j"; }) ];

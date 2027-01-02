@@ -73,7 +73,7 @@ let
         hosts.igloo = [ "tux" ];
         hostExtra = _: { igloo = np.optionalAttrs (place == "record") { includes = [ policy ]; }; };
         schema = _: { host.includes = at "hostKind"; user.includes = at "userKind"; };
-        transition = false;
+        accepting = false;
         default = { includes = at "default"; };
         aspects = _: {
           igloo = { nixos = mark "igloo"; homeManager = mark "igloo-hm"; includes = at "host"; };

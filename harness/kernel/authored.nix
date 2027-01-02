@@ -14,7 +14,6 @@ let
     gen = h.r;
     lib = np;
     env = { nixosSystem = { modules, ... }: np.evalModules { modules = modules ++ [ freeform marks ]; }; };
-    transition = false;
     schema = defs { };
     registries = { hosts = defs { ${sys} = { igloo = { }; iceberg = { }; }; }; };
     aspects = map (value: { file = "cell.nix"; inherit value; }) aspects;

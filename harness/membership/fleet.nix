@@ -14,19 +14,19 @@ let
 in
 # `aspects` is a function of the evaluated tree, so a module can name an aspect by value, as Den's docs do. `schema` is
 # one too, and `aspects` may also take the kernel's result. `hosts.<name>` lists the host's users.
-{ hosts, aspects, homes ? [ ], hostExtra ? (_: { }), schema ? (_: { }), attributes ? { }, default ? null, transition ? true }:
+{ hosts, aspects, homes ? [ ], hostExtra ? (_: { }), schema ? (_: { }), attributes ? { }, default ? null, accepting ? true }:
 let
   den = import (if kernel == null then build.kernel else kernel) {
     gen = h.r;
     lib = np;
-    inherit transition;
     env = {
       nixosSystem = light [ { options.users.users = np.mkOption { type = np.types.attrsOf (np.types.lazyAttrsOf np.types.raw); default = { }; }; } ];
       homeManagerConfiguration = light [ ];
       homeManagerModules.nixos = hmStub;
       pkgsFor = _: { };
     };
-    schema = [ { file = "harness"; value.user.classes = np.mkDefault [ "homeManager" ]; } { file = "fleet.nix"; value = schema den.aspects; } ];
+    schema = [ { file = "harness"; value.user.classes = np.mkDefault [ "homeManager" ]; } { file = "fleet.nix"; value = schema den.aspects; } ]
+      ++ np.optional accepting { file = "harness"; value.host.includes = [ den.batteries.user-aspects den.batteries.mutual-provider ]; };
     registries = {
       hosts = defs { ${sys} = np.mapAttrs (n: users: { users = np.genAttrs users (_: { }); } // (hostExtra den.aspects).${n} or { }) hosts; };
       homes = defs { ${sys} = np.genAttrs homes (_: { }); };

@@ -1,14 +1,16 @@
 import json, os, re, sys
 from collections import Counter
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import inventory
 
-out_dir, prev_path = sys.argv[1], sys.argv[2]
-rows = [json.loads(l) for l in open(f"{out_dir}/eval.jsonl")]
-cells = [l.strip() for l in open(f"{out_dir}/verify-cells.txt") if l.strip()]
-verified_pass_err = set()
-for line in open(f"{out_dir}/verify-err.out"):
-    m = re.match(r'^✅ test_(\d+)__', line)
-    if m:
-        verified_pass_err.add(cells[int(m.group(1))])
+out_dir, prev_path, rev, suite, shard = sys.argv[1:6]
+# nothing is counted before both halves are whole
+try:
+    inv = inventory.load(rev)
+    rows = inventory.check_rows(out_dir, suite, inventory.expected(inv, suite, shard))
+    verified_pass_err = inventory.check_unit(out_dir, rows)
+except inventory.Refused as e:
+    inventory.refuse(out_dir, e)
 
 def classify(err_text):
     lines = [l.strip() for l in err_text.splitlines() if l.strip()]
@@ -73,8 +75,12 @@ total_pass = len(pass_eq) + len(verified_pass_err)
 passing = sorted(pass_eq + list(verified_pass_err))
 with open(f"{out_dir}/pass.txt", 'w') as f:
     f.write('\n'.join(passing) + '\n')
+full = {r['attr']: r['full'] for r in rows}
+by_class = inventory.shares(inv, full.values(), {full[a] for a in passing})
 summary = {
+    "den": rev,
     "total": len(rows),
+    "by_class": by_class,
     "verified_pass": total_pass,
     "pass_eq": len(pass_eq),
     "pass_err_verified": len(verified_pass_err),
@@ -97,6 +103,7 @@ if prev_path:
     delta_str = f" (before: {len(before)}, gained {len(set(passing) - before)}, lost {len(lost)})"
 
 print(f"VERIFIED PASS: {total_pass} / {len(rows)} ({len(pass_eq)} PASS_EQ + {len(verified_pass_err)} verified expectedError){delta_str}")
+print("BY CLASS: " + ", ".join(f"{k} {g}/{t}" for k, (g, t) in by_class.items()))
 print(f"FAIL_EQ={len(fail_eq)}  FAIL_ERR={len(fail_err)}  ERR_MISMATCH={len(err_mismatch)}  EVAL_ERROR={sum(buckets.values())}")
 print("\nTop 20 EVAL_ERROR buckets:")
 for k, v in buckets.most_common(20):

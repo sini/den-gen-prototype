@@ -12,7 +12,6 @@ let
         };
       in
       {
-        den.internal.transitionDefaults = lib.mkForce false;
         den.hosts.x86_64-linux.igloo.users.alex = {
           userName = "alex";
           classes = [ "user" ];

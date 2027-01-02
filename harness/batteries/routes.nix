@@ -109,7 +109,6 @@ let
               instantiate = inst;
               users.tux = { inherit classes; };
             };
-            den.migrations.user-host-content.acknowledged = true;
           }
           ({ den, ... }: {
             den.attributes = lib.optionalAttrs attr { q.description = "q"; };

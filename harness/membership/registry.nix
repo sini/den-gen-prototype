@@ -99,7 +99,6 @@ lib.concatMapAttrs (g: want: lib.concatMapAttrs (o: _: both "registry-${g}-${o}"
         d = import (h.root + "/core/kernel.nix") {
           gen = h.r;
           inherit lib;
-          transition = false;
           schema = defs {
             disk = { parent = "host"; registry = "disks"; };
             part = { parent = "disk"; registry = "parts"; includes = [ d.aspects.flag ]; };

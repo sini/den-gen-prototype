@@ -1,0 +1,3 @@
+# programs.zsh <tree> [programs | taken]: programs.nix or taken.nix, each answer beside the right one. Run it inside a memory cap.
+r=$(${NIX:-nix} eval --impure --json --expr "let p = import ${1:a}/harness/fleet/${2:-programs}.nix { tree = ${1:a}; }; in builtins.mapAttrs (_: c: if c.expr == c.expected then null else c) p") || { print "NOT MEASURED"; exit 2; }
+print -r -- "$r" | jq -r 'to_entries | "\(length) read, \(map(select(.value != null)) | length) wrong", (.[] | select(.value != null) | "WRONG \(.key) \(.value)")'; print -r -- "$r" | jq -e 'length > 0 and all(.[]; . == null)' > /dev/null

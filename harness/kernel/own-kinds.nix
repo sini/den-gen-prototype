@@ -14,7 +14,6 @@ let
     gen = h.r;
     lib = np;
     env = { nixosSystem = evaluate; homeManagerModules.nixos = users; };
-    transition = false;
     registries.hosts = defs { ${sys} = { igloo.users.tux = { }; iceberg = { }; }; };
   } // f d); in d;
   mark = m: { nixos.marks = [ m ]; };

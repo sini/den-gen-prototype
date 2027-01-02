@@ -81,7 +81,6 @@ let
               den.hosts.x86_64-linux.igloo.users.tux.classes = [ "smug" ];
               den.aspects.tux.smug.FROM = "tux";
               den.default.nixos.system.stateVersion = "25.11";
-              den.migrations.user-host-content.acknowledged = true;
             }
           )
         ];

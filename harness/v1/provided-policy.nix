@@ -5,7 +5,6 @@ let
     denTest (
       { den, igloo, ... }: {
         den.hosts.x86_64-linux.igloo.users.tux = { };
-        den.migrations.user-host-content.acknowledged = true;
         den.schema.host.includes = [ den.batteries.mutual-provider ];
         den.aspects.tux.provides.${if named then "igloo" else "to-hosts"}.includes = [
           den.aspects.middle

@@ -37,7 +37,6 @@ let
     let
       modules = [
         {
-          den.migrations.user-host-content.acknowledged = true;
           den.hosts.x86_64-linux.box = {
             inherit instantiate;
             home-manager.module = { };
