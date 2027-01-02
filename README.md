@@ -48,7 +48,7 @@ These are my own counts, read on 1 January 2027 on this core's code with the Gen
   list. Differences kept on purpose are in `harness/accepted.json` and `harness/membership/surface.json`.
 - Some unsupported forms are refused by name, mostly excludes on a role, a user or an aspect written in place.
 - A cell that reads another value than Den's, with no error, is possible and some are known.
-- `examples.entry` does not evaluate (`perSystem` is not an option there).
+- `examples.entry` does not evaluate (`step12.bracketNamespace`: a namespace class value reads back as `deferredModule` `imports` rather than the written attrset).
 - In `harness/policies`, two witness cells and two application counts read wrong.
 - List order is not promised; contents are.
 - `meta.handleWith` is removed and refused by name.
