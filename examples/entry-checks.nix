@@ -42,6 +42,10 @@ let
           type = lib.types.listOf lib.types.str;
           default = [ ];
         };
+        options.perSystem = lib.mkOption {
+          type = lib.types.unspecified;
+          default = { };
+        };
       }
       entry.flakeModule
       (self + "/examples/minimal-flake/modules/den.nix")
