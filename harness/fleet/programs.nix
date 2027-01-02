@@ -146,6 +146,9 @@ in {
   # what both records exclude stays gone, and another thing beside it does not go along; one that the registry excludes and the policy hands over whole comes back
   handed-excludes-each = { expr = handing (a: { excludes = [ a.den.aspects.n ]; }) (a: { excludes = [ a.den.aspects.o ]; }) (_: { }); expected = { a = "o"; b = "has n"; }; };
   handed-excludes-none = { expr = handing (a: { excludes = [ ]; }) (_: { }) (a: { den.hosts.${x}.a.excludes = [ a.den.aspects.n ]; }); expected = { a = "has n o"; b = "has n o"; }; };
+  # the same of one call of an aspect, and of a part under `settings`, which stand behind no condition
+  handed-excludes-none-call = { expr = handing (a: { excludes = [ ]; }) (_: { }) (a: { den.aspects.mk = { name }: a.say "k-${name}"; den.hosts.${x}.a.excludes = [ (a.den.aspects.mk { name = "x"; }) ]; den.schema.host.includes = [ (a.den.aspects.mk { name = "x"; }) ]; }); expected = { a = "has k-x n o"; b = "has k-x n o"; }; };
+  handed-excludes-none-settings = { expr = handing (a: { excludes = [ ]; }) (_: { }) (a: { den.aspects.w.settings = a.say "set"; den.hosts.${x}.a.excludes = [ a.den.aspects.w.settings ]; den.schema.host.includes = [ a.den.aspects.w.settings ]; }); expected = { a = "has n o set"; b = "has n o set"; }; };
   # an aspect that is excluded elsewhere already, by what every graph knows
   handed-excludes-known = { expr = handing (a: { excludes = [ a.den.aspects.n ]; }) (_: { }) (a: { den.schema.home.excludes = [ a.den.aspects.n ]; }); expected = { a = "o"; b = "has n o"; }; };
   # the scope a host is placed in may say it as well, of a function too

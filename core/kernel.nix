@@ -2054,7 +2054,7 @@ let
           refusalAt = _: _: _: null;
           callsAt = _: [ ];
           goneFrom = _: [ ];
-          conditions = { };
+          conditions = { aspects = { }; calls = { }; };
           guarded = _: p: p;
           aspectOf = id: id;
           cut = p: p;

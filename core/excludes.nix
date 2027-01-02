@@ -386,7 +386,7 @@ in
   # entity -> the nodes of the aspects excluded at it
   goneFrom = key: builtins.attrNames (goneAt.${key} or { });
   # aspect key -> the places it must not be below, for each that something excludes
-  conditions = byKey;
+  conditions = { aspects = byKey; calls = coveredCalls; };
   isGone = node: key: goneAt.${lib.removePrefix "provided-" node} or { } ? ${facts.nodeIdOf.${key} or ""};
   tree = gated;
   facts = after;
