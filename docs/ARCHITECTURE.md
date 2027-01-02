@@ -39,7 +39,7 @@ terminals and outputs. Gen is a set of composable libraries, not a service that 
 
 In this repository the kernel is `core/kernel.nix`, with the other files of `core/` and `batteries/`. It imports the
 Gen hub's libraries and nixpkgs `lib` as arguments. `entry.nix` is the surface a configuration imports. Together the
-code is about 15,700 lines, far over the target above; that is known and not solved. `core/den-core.nix` is the earlier
+code is about 15,500 lines, far over the target above; that is known and not solved. `core/den-core.nix` is the earlier
 prototype core of about 820 lines; its cells are kept.
 
 ## What the core does
