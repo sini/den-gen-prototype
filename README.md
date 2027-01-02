@@ -6,6 +6,16 @@
 [Den](https://github.com/denful/den) today runs on its nix-effects kernel. This repository tries the same
 configuration surface on [Gen](https://github.com/sini/gen) instead. Every Gen input is pinned to a public revision.
 
+## What it is for
+
+This is a proof of a construction, not the final one. Agents wrote all of it, and it has had no formal human
+architecture review. I use it to look for the best architecture for Den on Gen, and to find out how that behaves, what
+it costs and where the gaps are.
+
+I will most likely not ship it as Den's next version, but use it as a reference implementation for the actual Den
+rewrite. That work starts with a human-led architecture review, which may take this design as it is, in part, or choose
+another.
+
 ## What is here
 
 | path | what |

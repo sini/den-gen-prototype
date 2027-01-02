@@ -1,5 +1,8 @@
 # Architecture of record
 
+> This describes an experimental reference implementation, written by agents and not yet reviewed by people for its
+> architecture. It is no commitment of Den. See the README, "What it is for".
+
 This is the design the prototype follows. It states the design and the approved compatibility rulings by their
 content. What the prototype has and has not shown is in the README and in `status/PROGRESS.md`; nothing here is a
 measurement.
