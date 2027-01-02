@@ -75,7 +75,7 @@ let
     node.kind == "user" && node.parent != null && builtins.any grants (builtins.attrNames local);
   # who sends an attribute to others, found once
   casting = lib.genAttrs names (
-    name: scope.collect { } (_: k: lib.optional (builtins.any (has "broadcast") (requests name k)) k) walk
+    name: builtins.seq (graph.unheard.sent or null) (scope.collect { } (_: k: lib.optional (builtins.any (has "broadcast") (requests name k)) k) walk)
   );
   exposed =
     name: self: key:
@@ -119,7 +119,7 @@ let
         in
         if kind == "collect" || kind == "collectAll" then
           # a lateral read stops at raw source values and their exposed children
-          xs ++ scope.collect { filter = n: accepts n.id; } (said name) walk
+          xs ++ builtins.seq (graph.unheard.collected or null) (scope.collect { filter = n: accepts n.id; } (said name) walk)
         else if kind == "withProvenance" then
           map (
             x:

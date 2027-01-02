@@ -3,6 +3,8 @@
   gen,
   discovery,
   currentScope,
+  # entity -> its place, where another graph settled it
+  placeBefore,
   # system -> its scope, where a policy of the flake or of a system could bind or exclude something
   systemOver,
   # whether no policy placed an entity, and no system's scope could hold anything for one
@@ -38,12 +40,15 @@
   admissionAt,
   checkOrigin,
   acceptsOffer,
+  acceptedAt,
+  stillGiven,
   classNames,
   same,
   # entity -> the policies the kinds of the scopes above it exclude
   policyCuts,
   readingAt,
   placedKey,
+  callsMeet,
   rootOnly,
   # entity -> its reading where nothing is brought or cut
   listedAt,
@@ -104,7 +109,7 @@ let
             value = builtins.head x.payload.fn;
             origin = x.payload.origin or null;
             display = x.payload.name;
-            provided = item.provided or false;
+            provided = item.provided or false && stillGiven key item.oid;
           }
         ) (item.entry.includes or [ ])
       )
@@ -139,6 +144,8 @@ let
     ]).config;
   # a door and the clauses it knows
   doorOf = bodies: let table = loadAs bodies; in { inherit (table) policies; door = R.mkApply { inherit cnf; lambdas = lowerTable table; }; };
+  # the policies an entity's list holds, each with where it is listed
+  listedIn = key: map (s: "${s.name} ${s.item.key}") sites.${key};
   # the policies of `den.policies` are loaded once for the fleet; one that is written elsewhere, by itself where it stands
   origins = import ./policy-origin.nix;
   declaredAt = builtins.mapAttrs (_: origins.path) policyValues;
@@ -164,15 +171,29 @@ let
       door = call: let out = door call; spine = builtins.addErrorContext "while asking policy `${x.name}` at ${f.label} what it gives. One that is excluded is asked too where its exclusion hangs on a name that nobody gave, since it may give it; an exclude written in `excludes` hangs on none" (builtins.tryEval (!(out ? right) || builtins.all (d: builtins.seq (d.payload.cut or null) (d.ctor != "member" || builtins.isList (builtins.attrNames d.payload))) out.right.output)); in
         if !spine.success then { right = { output = [ { ctor = "deliver"; payload = { refusal = builtins.seq (builtins.deepSeq (map (d: d.ctor) out.right.output) null) (throw "den: what ${x.name} gives cannot be read"); refusedHere = true; }; index = 0; } ]; scope = { }; }; }
         else if !(out ? right) || !(builtins.isList out.right.output) then out else {
-        right = out.right // { output = lib.imap0 (index: d: d // { index = d.written or index; } // lib.optionalAttrs (d.ctor == "realize") {
+        right = out.right // { output = let
+            effectsOf = o: onceEach (f.before or { } ? ${x.id}) (together f o.right.output);
+            # the same policy applied to the entities as they are when all is settled: nothing is decided by it, and who reads no content asks for none
+            later = effectsOf (door (call // builtins.intersectAttrs call { args = finished f (call.args or { }); context = finished f (call.context or { }); }));
+          in lib.imap0 (index: d: (if d.ctor == "deliver" && d.payload ? includes then d // { payload = d.payload // { includes = contentOf d.payload.includes (builtins.elemAt later index).payload.includes; }; } else d) // { index = d.written or index; } // lib.optionalAttrs (d.ctor == "realize") {
           view = viewOf x.fn sources;
           whole = takesWhole x.fn;
           registration = if x.origin != null then x.origin else if x ? value then origins.registration (builtins.head x.value) else null;
           invoke = args: let made = door { inherit (d.target.instantiate) id; inherit args; inherit (call) context sources; captured = out.right.scope.${d.target.instantiate.id}; };
             in if made ? left then throw "den: ${made.left.code}: ${made.left.witness.message}" else made.right.output;
-        }) (onceEach (f.before or { } ? ${x.id}) (together f out.right.output)); };
+        }) (effectsOf out); };
       };
     };
+  # What a policy is handed answers early, or refuses. What it writes for a class is read when all is settled, and asks the finished entity, as a class
+  # function does. The lists are the early ones: who stands is decided by them.
+  finished = f: builtins.mapAttrs (n: v: if n == "self" then finished f v else if builtins.isAttrs v && v ? hasAspect && f.settled or { } ? ${n} then v // { inherit (f.settled.${n}) hasAspect; } else v);
+  who = import ./occurrence.nix { inherit lib gen; };
+  contentNames = lib.genAttrs (classNames ++ builtins.attrNames attributes) (_: null);
+  contentOf = v: w:
+    if builtins.isList v then lib.imap0 (i: x: contentOf x (builtins.elemAt w i)) v
+    else if !(builtins.isAttrs v) || lib.isFunction v || v ? key || v ? _type || v ? __includeElement || v.__isPolicy or false || v ? meta.guard then v
+    # who it is was said by who wrote it, and not by what is written into it here
+    else who.settled v // builtins.mapAttrs (n: _: w.${n}) (builtins.intersectAttrs contentNames v) // lib.optionalAttrs (v ? includes) { includes = contentOf v.includes w.includes; };
   # Of what one policy binds twice the last stands, and what it bound above already it does not bind again.
   onceEach = repeated: ds: let binds = d: d.ctor == "member"; last = builtins.foldl' (acc: x: if binds x.d then acc // builtins.mapAttrs (_: _: x.i) x.d.payload else acc) { } (lib.imap0 (i: d: { inherit i d; }) ds); in
     lib.concatLists (lib.imap0 (i: d: if !(binds d) then [ d ] else lib.optional (!repeated) (d // { payload = lib.filterAttrs (n: _: last.${n} == i) d.payload; })) ds);
@@ -222,12 +243,6 @@ let
       apart = d: if d.ctor != "member" || !(d.payload ? user) || builtins.length (builtins.attrNames d.payload) < 2 || !(d.payload.user ? id_hash) then [ d ]
         else [ (d // { payload = { inherit (d.payload) user; }; }) (d // { payload = removeAttrs d.payload [ "user" ]; }) ];
       normalized = if row.context ? host && !(row.context ? user) then map addressed (lib.concatMap apart effects) else effects;
-      local =
-        d:
-        let
-          user = d.payload.bindings.user or { };
-        in
-        d.payload.scopeTarget or null == "user" && user ? name;
       beside = d: d ? payload.includes && !(d.payload ? receiver || d.payload ? value);
       placed =
         if
@@ -249,7 +264,6 @@ let
                     d.payload.scopeIncludes or [ ]
                     ++ lib.concatMap (x: x.payload.includes) (builtins.filter beside normalized);
                 };
-                declaredUser = local d;
               }
           ) (builtins.filter (d: !(beside d)) normalized);
     in
@@ -283,6 +297,9 @@ let
     let
       early = import ./early-binding.nix;
       chain = ancestorsOf key;
+      # what is listed for it here and in no aspect
+      holds = node.lists or [ ];
+      listed = if holds == [ ] then listedAt key else null;
       host = lib.findFirst (k: builds ? ${k}) key chain;
       ids = lib.listToAttrs (map (k: lib.nameValuePair nodes.${k}.kind k) chain);
       sources = (over key).sources // builtins.mapAttrs (_: sourceId) ids // homeSources key
@@ -290,17 +307,20 @@ let
         // lib.optionalAttrs (node.system or null != null) {system = sourceId "system/${node.system}";};
     in
     {
-      inherit host sources chain;
+      inherit host sources chain listed;
       ownHash = node.record.id_hash or null;
       focus = currentScope key;
       ask = askAt key;
+      # asked once more only where its list holds a policy for one of the users it was given
+      settledBefore = let p = if node.created or false then null else placeBefore key; in
+        if p == null || p.listed != null && !(builtins.all (x: p.listed ? ${x}) (listedIn key)) then null else p;
       inherit (over key) doubt before;
-      cut = (over key).cut ++ policyCuts key
-        ++ map (c: { meta = if c ? qualified then { denChain = c.qualified; } else { denCall = c; }; }) (lib.unique (lib.concatMap callsAt chain));
+      cut = (over key).cut ++ policyCuts key ++ node.cuts or [ ]
+        ++ map (c: { meta.denOf = c; }) (lib.unique (lib.concatMap callsAt chain));
       # What is listed here in the tree, and what is not: the policies of the kind by name, those that stand with what another gives the
       # entity, and those from above that wait for it, unless what lists one of them is excluded here.
-      listed = listedAt key;
-      lists = sites.${key} != [ ];
+      inherit holds;
+      lists = sites.${key} != [ ] || listed == null;
       written = goneFrom key;
       waiting =
         map (p: { id = p; name = p; fn = policiesDecl.${p}; binds = policyBindsDecl.${p} or [ ]; }) (policyAt.${node.kind} or [ ])
@@ -317,7 +337,9 @@ let
       id = sourceId key;
       receiver = sourceId host;
       accepts = takenByHost key;
-      offers = acceptsOffer key;
+      accepted = acceptedAt key;
+      offers = acceptsOffer false key;
+      offersStill = acceptsOffer true key;
       admits = admissionAt key;
       inherit checkOrigin;
       site =
@@ -352,7 +374,7 @@ let
 in
 {
 
-  inherit doorAt;
+  inherit doorAt listedIn;
 
   result = (import ./effects.nix).project {
     inherit
@@ -364,10 +386,10 @@ in
     active = builtins.any (xs: xs != []) (builtins.attrValues sites) || !nothingAbove && builtins.any (key: (over key).cut != [ ] || (over key).doubt != [ ] || (over key).waiting != [ ]) (builtins.attrNames nodes)
       || builtins.any (n: n != "system" && policyAt.${n} != []) (builtins.attrNames policyAt);
     expand = gen.graph.expandPreorder { };
-    inherit (gen.aspects) aspectKey;
+    inherit who;
     H = gen.identity.hashIdentity;
     rows = builtins.mapAttrs row nodes;
-    inherit policyClass describe classNames same readingAt placedKey;
+    inherit policyClass describe classNames same readingAt placedKey callsMeet;
     isApart = f: kinds.${f.kind}.isolated or false || f.context.${f.kind} or null ? id_hash;
     denMod = lib.id;
   };

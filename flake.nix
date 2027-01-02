@@ -116,7 +116,7 @@
     };
     # Den's main branch: the shipped surface this port is measured against.
     den-main = {
-      url = "github:denful/den/614dec5e4a8633adbc248d909e771a4c097b2380";
+      url = "github:denful/den/9b4662006f4ff5b9487dedd2176f787b438d3651";
       flake = false;
     };
   };

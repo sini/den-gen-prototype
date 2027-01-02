@@ -42,13 +42,15 @@ let
   terms = (gen.algebra.term gen.identity.hashIdentity).term;
   inherit (terms) has not;
   origins = import ./policy-origin.nix;
-  inherit (import ./call-cut.nix { inherit lib; inherit (gen.aspects) aspectKey; }) target callOf isCut without unfound;
+  inherit (import ./call-cut.nix { inherit lib gen; }) without unfound;
+  who = import ./occurrence.nix { inherit lib gen; };
   setOf = xs: lib.genAttrs xs (_: true);
   address = origin: if origin == null then null else origins.address origin;
   quoted = xs: concatStringsSep " and " (map (n: "policy `${n}`") (lib.unique xs));
   # Whether an exclude of a policy names this one. One made strict is its lister's: what is excluded above does not reach it.
-  names = c: x: !(c.isAbove or false && x.strict or false) && origins.takes c.ref x;
-  cutOf = ref: { inherit ref; policy = ref.__isPolicy or false; key = target ref; };
+  namedIn = xs: let taken = origins.taken xs; in c: filter (x: !(c.isAbove or false && x.strict or false)) (taken c);
+  names = c: x: namedIn [ x ] c != [ ];
+  cutOf = ref: { inherit ref; policy = ref.__isPolicy or false; origin = origins.path ref; key = who.named ref; };
   register = { id, name, fn, origin ? null, ... }@x: x // { inherit origin; fn = origins.bodyOf origin fn; pattern = headerOf { inherit origin; policy.fn = fn; }; };
   # What a header asks for. `whole`: it is given all there is, by a binder, by `self`, or because nobody can read what it takes (a primop).
   # `less`: a header published by hand names fewer than the function under it takes.
@@ -69,10 +71,9 @@ let
   valueOf = item: if item.entry == null then { } else if !(builtins.isAttrs item.entry) then item.entry else item.entry // lib.foldl' (acc: x: acc // x.payload.data or { }) { } (filter (x: x.__includeElement or false) (let xs = item.entry.includes or [ ]; in if builtins.isList xs then xs else [ ]));
   # What an exclude names without a node of the tree, as what the walk can know it by: a policy by its listing (a copy, one behind a condition and
   # one written in place have no node), a battery call and an aspect of another flake by their names, one of another evaluation by its declaration.
-  hitsOf = ref: let key = target ref; at = same.aspect ref; in
-    if ref.__isPolicy or false then item: let el = elementOf item; in el != null && el.tag == "policy" && !(el.payload.channel or false) && names { inherit ref; } el.payload
-    else if key ? declared then item: let m = if builtins.isAttrs item.entry then item.entry.meta or { } else { }; is = m.__defPos or null; in at != null && is == at || m ? __denEdit && target item.entry == key || builtins.isString is && lib.hasPrefix "[" is && lib.hasPrefix "${key.declared}/" (toString (head (builtins.fromJSON is)))
-    else item: isCut [ key ] (callOf (valueOf item));
+  hitsOf = ref: let key = who.named ref; in
+    if ref.__isPolicy or false then item: let el = elementOf item; in el != null && el.tag == "policy" && !(el.payload.channel or false) && names (cutOf ref) el.payload
+    else item: key != null && who.takes [ key ] (valueOf item);
   # whether it says any, asked of every item
   excludes = item: item.entry.excludes or [ ] != [ ] || (let xs = item.entry.includes or [ ]; in builtins.isList xs && xs != [ ] && (head xs).payload.data.excludes or [ ] != [ ]);
   indexOf = x: lib.lists.findFirstIndex (y: y == x) 0;
@@ -90,7 +91,7 @@ rec {
   below = { graph, roots, ... }: map (x: graph.itemAt x.key) (gen.graph.expandPreorder { } { roots = map (key: { inherit key; }) roots; key = x: x.key; edges = x: let item = graph.itemAt x.key; in lib.optionals (elementOf item == null) (map (key: { inherit key; }) item.successors); }).nodes;
   # policies as a reading has them where they are listed and nothing else is: one that is listed twice stands once
   listOf = ps: let items = lib.imap0 (i: { p, ... }: rec { eid = "list/${toString i}"; successors = [ ]; entry.includes = [ { __includeElement = true; tag = "policy"; payload = p // { at = eid; }; } ]; }) (builtins.genericClosure { startSet = map (p: { key = idOf { payload = p; } null; inherit p; }) ps; operator = _: [ ]; }); in
-    { roots = map (x: x.eid) items; itemAt = k: lib.findFirst (x: x.eid == k) null items; nodeOf = _: null; aboveIs = _: false; givenTo = _: { }; };
+    { roots = map (x: x.eid) items; itemAt = let at = lib.listToAttrs (map (x: lib.nameValuePair x.eid x) items); in k: at.${k} or null; nodeOf = _: null; aboveIs = _: false; givenTo = _: { }; };
   # f: the place: { key; kind; label; context; sources; ask; self; includes; waiting; before; cut; doubt; }, with what stands above it.
   # listed: what the tree lists here where nothing is brought or cut, or null where only the walk can say. rootsOf: a reading -> the items
   # that are the place itself. aspectIds: an aspect's key -> the nodes an exclude of it names. door: registration, context, sources -> its
@@ -110,7 +111,7 @@ rec {
       # what is excluded above, and what the place's own kind excludes
       above = lib.imap0 (i: ref: cutOf ref // { id = builtins.toJSON [ f.key "above" i ]; isAbove = i < length f.cut; }) (f.cut ++ f.own or [ ]);
       # whether an exclude names something that the walk of Gen cannot leave out
-      nodeless = ref: let key = target ref; in if ref.__isPolicy or false then true else key != null && (!(key ? declared) || aspectIds ref == [ ]);
+      nodeless = ref: let key = who.named ref; in if ref.__isPolicy or false then true else key != null && (who.declared key == null || aspectIds ref == [ ]);
       late = attrValues (mapAttrs (_: head) (groupBy (x: x.id) (map (x: register x // { sure = !(x.open or false); }) (filter (x: !(any (c: c.policy && names c x) above)) f.waiting))));
       aboveIds = setOf (map (x: x.id) late);
       inert = all (c: isInert c.ref);
@@ -145,8 +146,8 @@ rec {
       # out of the reading here, below the place it is said at. MISSING IN GEN: a cut that names a part by what it is, not by a node. With it this goes. `says`: the items that exclude something, and by whose word they are there.
       seen = s: q: g: let
           here = layout s g; spots = removeAttrs calls [ "" ]; says = filter (x: excludes (g.itemAt x.key)) here.nodes;
-          # A policy has its node, and an aspect; a copy of it has none, and is looked for where one stands.
-          copies = filter (item: let el = elementOf item; in if el != null then el.tag == "policy" && !(lib.hasPrefix "den:policy:" (toString (g.nodeOf item))) else item.entry.meta.__denEdit or null != null) (map (x: g.itemAt x.key) here.nodes);
+          # A policy has its node, and an aspect; a copy of it has none, nor has what a call of an aspect gives: that is looked for where one stands.
+          copies = filter (item: let el = elementOf item; in if el != null then el.tag == "policy" && !(lib.hasPrefix "den:policy:" (toString (g.nodeOf item))) else item.entry ? meta.denOf) (map (x: g.itemAt x.key) here.nodes);
           stand = filter (m: !(m.ref.__isPolicy or false) && nodeless m.ref || any m.hits copies);
           marksIn = key: stand (lib.imap0 (i: ref: { id = builtins.toJSON [ key i ]; inherit ref; hits = hitsOf ref; }) (saidIn (g.itemAt key)));
           calls = lib.filterAttrs (_: ms: ms != [ ]) (mapAttrs (_: stand) q.calls);
@@ -208,7 +209,7 @@ rec {
       cutsSaid = s: concatMap (v: lib.imap0 (i: ref: cutOf ref // { inherit (v) head policy; id = builtins.toJSON [ f.key v.head i ]; }) (v.payload.cut or [ ])) (firingsOf s);
       own = d: d.ctor == "deliver" && d.payload ? includes && f.receives d;
       effectsOf = s: want: mapAttrs (_: vs: normal (builtins.sort (a: b: a.index < b.index) vs)) (groupBy (v: v.policy) (filter (v: elem (s.flags v.head) want) (firingsOf s)));
-      saidBy = s: concatMap (id: map (d: d // { policy = id; }) ((effectsOf (s // { flags = _: "T"; }) surely).${id} or [ ])) (attrNames s.regs);
+      saidBy = s: let said = effectsOf (s // { flags = _: "T"; }) surely; in concatMap (id: map (d: d // { policy = id; }) (said.${id} or [ ])) (attrNames s.regs);
       # whether nothing that was brought can hold a policy
       bringsClosed = s: all (d: isClosed d.payload.includes) (filter own (saidBy s));
       # at a stand: the policy itself, and each of its effects as a part of its own
@@ -226,31 +227,44 @@ rec {
         late = content (attrNames aboveIds) [ ] [ ] (partsOf (atRoot s) (effectsOf s brought) s);
         inherit (byPlace (excluding s brought cuts)) cuts calls;
       };
-      byPlace = xs: let at = of: lib.filterAttrs (_: xs: xs != [ ]) (mapAttrs (_: ps: lib.unique (concatMap (p: of p.c) ps)) (groupBy (p: p.place) xs)); in {
+      byPlace = xs: let at = of: lib.filterAttrs (_: xs: xs != [ ]) (mapAttrs (_: ps: attrNames (setOf (concatMap (p: of p.c) ps))) (groupBy (p: p.place) xs)); in {
         cuts = at (c: c.ids); calls = lib.filterAttrs (_: ms: ms != [ ]) (mapAttrs (place: ps: map (p: { inherit (p.c) id ref; hits = hitsOf p.c.ref; }) (filter (p: !(p.c.policy && place == "")) ps)) (groupBy (p: p.place) xs)); };
       # every exclude in force, with each place it is said at
-      excluding = s: brought: cuts: let spotsOf = id: if aboveIds ? ${id} then [ "" ] else concatMap (x: x.places) ((if elem "U" cuts then s.lows // mapAttrs (i: l: l // { spots = l.spots ++ s.lows.${i}.spots or [ ]; }) s.highs else s.lows).${id}.spots or [ ]); in
-          concatMap (c: let c' = c // { ids = idsOf s c; }; in map (place: { inherit place; c = c'; }) (filter (holds s brought) (spotsOf c.policyOf))) (filter (c: elem (if c.would or false then "U" else s.flags c.head) cuts) (sayers s))
-            ++ map (c: { place = ""; c = c // { ids = idsOf s c; }; }) (above ++ lib.optionals (elem "U" cuts) (lib.imap0 (i: ref: cutOf ref // { id = builtins.toJSON [ f.key "doubt" i ]; }) f.doubt));
+      excluding = s: brought: cuts: let idsOf = idsIn s; holds = heldIn s brought; read = if elem "U" cuts then s.lows // mapAttrs (i: l: l // { spots = l.spots ++ s.lows.${i}.spots or [ ]; }) s.highs else s.lows;
+          spotsOf = id: if aboveIds ? ${id} then [ "" ] else concatMap (x: x.places) (read.${id}.spots or [ ]); in
+          concatMap (c: let c' = c // { ids = idsOf c; }; in map (place: { inherit place; c = c'; }) (filter holds (spotsOf c.policyOf))) (filter (c: elem (if c.would or false then "U" else s.flags c.head) cuts) (sayers s))
+            ++ map (c: { place = ""; c = c // { ids = idsOf c; }; }) (above ++ lib.optionals (elem "U" cuts) (lib.imap0 (i: ref: cutOf ref // { id = builtins.toJSON [ f.key "doubt" i ]; }) f.doubt));
       # a place inside what a policy brings is there only while that is brought
-      holds = s: brought: place: all (l: all (x: !(lib.hasPrefix "${x.stand}/includes/" place) || (
-        let rest = lib.removePrefix "${x.stand}/includes/" place; m = builtins.match "([0-9]+)/.*" rest; in m == null || elem (s.flags (builtins.elemAt s.parts.${l.x.id} (lib.toInt (head m) - 1))) brought
-      )) l.spots) (attrValues s.listings);
-      sayers = s: map (c: c // { policyOf = c.policy; policy = c.ref.__isPolicy or false; }) (cutsOf s ++ wouldCut s);
+      heldIn = s: brought: let
+          ids = groupBy (x: x.stand) (concatMap (l: map (x: { inherit (x) stand; inherit (l.x) id; }) l.spots) (attrValues s.listings));
+          step = "/includes/"; from = before: rest: if rest == [ ] then true else
+            (let m = builtins.match "([0-9]+)/.*" (concatStringsSep step rest); in m == null || all (x: elem (s.flags (builtins.elemAt s.parts.${x.id} (lib.toInt (head m) - 1))) brought) ids.${before} or [ ])
+            && from "${before}${step}${head rest}" (builtins.tail rest);
+        in place: let path = lib.splitString step place; in from (head path) (builtins.tail path);
+      sayers = s: map (c: c // { policyOf = c.policy; policy = c.ref.__isPolicy or false; }) (cutsOf s ++ standsSaying s ++ wouldCut s);
       # A CUT IS SETTLED unless it rests on a missing name: who says it reads the name as absent, or another who asks for the name would take him away if it
       # were there. A settled one is obeyed, and what it takes is never fired for want of a name. What one who asks would exclude he is asked himself, with
-      # a throw for the name; where his answer hangs on the name's value, or he brings what may hold a policy, he may take anybody (null).
-      wouldSay = x: let t = builtins.tryEval (let
-          lacks = filter (n: !(given ? ${n})) (attrNames x.pattern.formals); firings = attrValues (bridge null [ (apply (given // lib.genAttrs lacks (n: throw "den: `${n}` is not known yet")) (removeAttrs f.sources [ "self" ] // lib.genAttrs lacks (n: f.sourceOf "${n}/unknown")) x) ]).firings;
-          refs = concatMap (v: v.payload.cut or [ ]) firings; known = all (d: !(d.payload ? refusal) && (!(d.payload ? includes) || isClosed d.payload.includes)) (normal firings);
-        in builtins.seq (builtins.deepSeq (map (ref: (cutOf ref).policy) refs) known) (if known then refs else null)); in if t.success then t.value else null;
+      # a throw for the name; where his answer hangs on the name's value, or he brings what may hold a policy, he may take anybody (`takes` null).
+      # An exclude that came out without the name does not hang on it, whatever the header says: he says it with the
+      # name and without it (`says`), so it holds as surely as he stands and has the names he cannot do without (`standsSaying`).
+      wouldSay = x: let
+          inherit (x) lacks; caught = v: let r = builtins.tryEval v; in if r.success then r.value else null;
+          firings = caught (let vs = attrValues (bridge null [ (apply (given // lib.genAttrs lacks (n: throw "den: `${n}` is not known yet")) (removeAttrs f.sources [ "self" ] // lib.genAttrs lacks (n: f.sourceOf "${n}/unknown")) x) ]).firings; in builtins.seq (length vs) vs);
+          cuts = map (v: caught (let refs = v.payload.cut or [ ]; in builtins.seq (length refs) refs)) (if firings == null then [ ] else firings);
+          refs = map (ref: caught (let c = cutOf ref; in builtins.deepSeq [ c.policy c.origin c.key ] ref)) (concatMap (c: if c == null then [ null ] else c) cuts);
+          known = caught (all (d: !(d.payload ? refusal) && (!(d.payload ? includes) || isClosed d.payload.includes)) (normal firings));
+        in { takes = if firings == null || elem null refs || known != true then null else refs; says = filter (ref: ref != null) refs; };
       askers = s: filter (x: !x.pattern.whole && any (n: !(given ? ${n} || (if s.r == null then { } else s.r.supplied.here or { }) ? ${n})) (attrNames x.pattern.formals)) (attrValues s.regs);
       someUnheard = s: !s.heard && (s.doubted or false || fresh (waits s true s.may) != [ ]);
-      wouldCut = s: if !s.careful || !(someUnheard s) then [ ] else concatMap (x: lib.imap0 (i: ref: cutOf ref // { head = "would:${x.id}"; policy = x.id; id = builtins.toJSON [ f.key "would:${x.id}" i ]; would = true; }) (if x.would == null || aimOf s x.id != { } then [ ] else x.would)) (askers s);
+      wouldCut = s: if !s.careful || !(someUnheard s) then [ ] else concatMap (x: lib.imap0 (i: ref: cutOf ref // { head = "would:${x.id}"; policy = x.id; id = builtins.toJSON [ f.key "would:${x.id}" i ]; would = true; }) (if x.would.takes == null || aimOf s x.id != { } then [ ] else x.would.takes)) (askers s);
+      standsSaying = s: concatMap (x: lib.imap0 (i: ref: cutOf ref // { head = "says:${x.id}"; policy = x.id; id = builtins.toJSON [ f.key "says:${x.id}" i ]; }) (if aimOf s x.id != { } then [ ] else x.would.says)) (filter (x: x.lacks != [ ] && !x.pattern.whole && all (n: x.pattern.formals.${n} || giversOf s x.id n != [ ]) x.lacks) (attrValues s.regs));
+      giversOf = s: id: n: filter (v: v.ctor == "member" && v.policy != id && v.payload ? ${n}) (firingsOf s);
+      lastIds = idsIn last;
       # an exclude said at the place itself, and so for all of it
       forAll = s: c: aboveIds ? ${c.policyOf} || any (x: elem "" x.places) (s.listings.${c.policyOf}.spots or [ ]);
       # the nodes an exclude names: a policy's own, and where it is none every listing of one that it names
-      idsOf = s: c: if c.ref.__isPolicy or false then lib.unique (aspectIds c.ref ++ concatMap (l: if names c l.x then filter (n: n != null) (map (x: x.node) l.spots) else [ ]) (attrValues s.listings)) else aspectIds c.ref;
+      idsIn = s: let named = namedIn (map (l: l.x // { inherit (l) spots; }) (attrValues s.listings)); in c:
+        if c.ref.__isPolicy or false then lib.unique (aspectIds c.ref ++ concatMap (x: filter (n: n != null) (map (p: p.node) x.spots)) (named c)) else aspectIds c.ref;
 
       # ── the states, each made from the one before; the n-th question is known when those before it are answered ──
       undecided = _: "U";
@@ -309,15 +323,20 @@ rec {
         in s' // { kind = "pair"; inherit upperQ; next = if as isCutAway && still && (s.guesses == 0 || founded && allHeard) then (if s.heard || undecidedIn next == [ ] || fresh (waits next true highs) != [ ] then hand next else pair (next // { heard = true; })) else if s.guesses == 0 then pair next else if s.guesses > 1 && agrees then pair (next // { guesses = 1; })
           else pair (s // { inherit (s') asks from; inherit (next) pairs; flags = undecided; guesses = 0; doubted = true; }); };
       # whoever is listed and has not fired
-      # What fired above and is only brought here by another is not fired again.
-      again = s: id: f.before or { } ? ${id} && !(aboveIds ? ${id}) && !(any (p: elem null p.ways) s.listings.${id}.spots);
+      # A policy that fired above and is only brought here by another is not fired again. A function in an aspect's list is content: it is applied
+      # wherever the aspect is, like all that stands beside it.
+      again = s: id: f.before or { } ? ${id} && !(s.listings.${id}.x.content or false) && !(aboveIds ? ${id}) && !(any (p: elem null p.ways) s.listings.${id}.spots);
       fresh = filter (x: !x.pattern.whole);
-      waits = s: open: want: filter (x: !(s.handed ? ${x.id}) && !x.pattern.less && !(again s x.id)) (map (id: s.listings.${id}.x) (attrNames (removeAttrs want (attrNames aboveIds))) ++ map (x: if want ? ${x.id} then s.listings.${x.id}.x // { inherit (x) sure; } else x) (filter (x: (x.sure || open) && s.waitsMay x) late));
+      # What is listed above, and what that brings, is that place's: it is applied here with what the place was opened with, and not for a name that is
+      # given here alone.
+      takable = x: all (n: x.pattern.formals.${n} || given ? ${n}) (attrNames x.pattern.formals);
+      isOwn = s: id: aboveIds == { } || (let led = by: map (key: { inherit key; }) (filter (id: any (p: elem by p.ways) s.listings.${id}.spots) (attrNames s.listings)); in any (x: x.key == id) (builtins.genericClosure { startSet = led null; operator = x: led x.key; }));
+      waits = s: open: want: filter (x: !(s.handed ? ${x.id}) && !x.pattern.less && !(again s x.id) && (takable x || isOwn s x.id)) (map (id: s.listings.${id}.x) (attrNames (removeAttrs want (attrNames aboveIds))) ++ map (x: if want ? ${x.id} then s.listings.${x.id}.x // { inherit (x) sure; } else x) (filter (x: (x.sure || open) && s.waitsMay x) late));
       hand = s: let
           nearest = xs: let d = x: s.listings.${x.id}.depth or 0; low = lib.foldl' lib.min 9999 (map d xs); in filter (x: d x == low) xs;
           sure = fresh (waits s false s.sure); open = fresh (waits s true s.may); wholes = filter (x: x.pattern.whole && all (n: x.pattern.formals.${n} || given ? ${n} || end.names ? ${n}) (attrNames x.pattern.formals)) (waits s false s.sure);
           go = xs: more: let r = fire s.r (map (apply (more.names or given) (more.sources or (removeAttrs f.sources [ "self" ]))) xs); in
-            settled (s // { inherit r; was = s.r; regs = s.regs // lib.listToAttrs (map (x: lib.nameValuePair x.id (x // { would = wouldSay x; })) xs); handed = s.handed // setOf (map (x: x.id) xs); heard = false; } // removeAttrs more [ "names" "sources" ]);
+            settled (s // { inherit r; was = s.r; regs = s.regs // lib.listToAttrs (map (x: lib.nameValuePair x.id (let x' = x // { lacks = filter (n: !(given ? ${n})) (attrNames x.pattern.formals); }; in x' // { would = wouldSay x'; })) xs); handed = s.handed // setOf (map (x: x.id) xs); heard = false; } // removeAttrs more [ "names" "sources" ]);
           end = endOf s;
         in if sure != [ ] then go (nearest sure) { } else if open != [ ] then go (nearest open) { }
           else if wholes != [ ] then let closed = if s.closing != null then s.closing else s // { inherit end; }; in go wholes { closing = closed; names = given // closed.end.names; sources = removeAttrs f.sources [ "self" ] // closed.end.ids; }
@@ -339,7 +358,7 @@ rec {
         else
           let
             fact = head: when: { inherit head when; relata = [ ]; };
-            struck = concatMap (c: map (x: fact "struck:${x.id}" (has c.head)) (filter (x: (aboveIds ? ${x.id} || any (p: p.node == null) s.listings.${x.id}.spots or [ ]) && names c x) (attrValues s.regs))) (filter (c: c.policy && forAll s c) (sayers s));
+            struck = let named = namedIn (filter (x: aboveIds ? ${x.id} || any (p: p.node == null) s.listings.${x.id}.spots or [ ]) (attrValues s.regs)); in concatMap (c: map (x: fact "struck:${x.id}" (has c.head)) (named c)) (filter (c: c.policy && forAll s c) (sayers s));
             gone = map (x: { head = "struck:${x.id}"; relata = [ ]; }) (filter (x: !(aboveIds ? ${x.id}) && any (p: p.node == null) s.listings.${x.id}.spots or [ ] && any (c: c.policy && names c x) above) (attrValues s.regs));
             # the same policy of an aspect, as another evaluation holds it: the one listed here hides the one from above
             hides = concatMap (x: let at = address x.origin; in concatMap (y: lib.optional (at != null && y.id != x.id && address y.origin == at) (fact "struck:${x.id}" (terms.all [ (has "listed:${y.id}") (not (has "struck:${y.id}")) ]))) (filter (y: !(aboveIds ? ${y.id})) (attrValues s.regs))) (filter (x: aboveIds ? ${x.id}) (attrValues s.regs));
@@ -350,12 +369,20 @@ rec {
             # position, so he who stands inside an aspect reaches only what stands there. One may stand in several places: all that may be count for who is unheard.
             stoodAt = reading: id: let l = reading.${id} or s.listings.${id} or null; in l == null || any (p: elem "" p.places) l.spots;
             reached = s.doubted or false || any (x: stoodAt s.highs x.id) (fresh (waits s true s.may));
-            notGiven = x: map (n: fact "struck:${x.id}" (terms.all ([ (has "open") ] ++ map (v: not (has v.head)) (filter (v: !reached && v.ctor == "member" && v.policy != x.id && v.payload ? ${n} && stoodAt s.lows v.policy) (firingsOf s)))))
-              (filter (n: !(given ? ${n})) (attrNames x.pattern.formals));
-            unheard = if !(someUnheard s) then [ ] else map (c: fact c.head (has "open")) (wouldCut s) ++ (if s.careful && !(any (x: x.would == null) (askers s)) then concatMap notGiven (attrValues s.regs) else map (x: fact "struck:${x.id}" (has "open"))
+            notGiven = notGivenOf (_: true);
+            notGivenOf = of: x: map (n: fact "struck:${x.id}" (terms.all ([ (has "open") ] ++ map (v: not (has v.head)) (filter (v: !reached && v.ctor == "member" && v.policy != x.id && v.payload ? ${n} && stoodAt s.lows v.policy) (firingsOf s)))))
+              (filter (n: !(given ? ${n}) && of x.pattern.formals.${n}) (attrNames x.pattern.formals));
+            unheard = if !(someUnheard s) then [ ] else map (c: fact c.head (has "open")) (wouldCut s) ++ (if s.careful && !(any (x: x.would.takes == null) (askers s)) then concatMap notGiven (attrValues s.regs) else map (x: fact "struck:${x.id}" (has "open"))
               (if s.careful then attrValues s.regs else filter (x: any (n: x.pattern.formals.${n} && !(given ? ${n})) (attrNames x.pattern.formals)) (attrValues s.regs)));
-            m = P.model { program = P.program [ ] (facts ++ struck ++ gone ++ hides ++ unheard ++ s.r.declarations); prior = null; complete = true; interpretation = [ { atom = "open"; verdict = "undefined"; } ]; };
-            answers = mapAttrs (_: v: let a = m.resolve v.head; in if a.flag == "U" then "U" else if a.included then "T" else "F") (lib.listToAttrs (map (v: lib.nameValuePair v.head v) (firingsOf s)));
+            # Who says an exclude without the name stands as surely as he is listed and nobody takes him away. What he himself may do with the name is no doubt of it.
+            saying = let says = lib.unique (map (c: c.policy) (standsSaying s)); byOther = id: any (x: x.id != id && x.would.takes == null) (askers s); in concatMap (id:
+              map (needed: fact "says:${id}" (terms.all ([ (has "listed:${id}") (not (has "gone:${id}")) ] ++ needed))) (lib.foldl' (ways: n: concatMap (way: map (v: way ++ [ (has v.head) ]) (giversOf s id n)) ways) [ [ ] ]
+                (filter (n: !s.regs.${id}.pattern.formals.${n}) s.regs.${id}.lacks))
+              # the names he needs are given for sure, or not, as for who waits for them
+              ++ map (x: x // { head = "gone:${id}"; }) (filter (x: x.head == "struck:${id}") (struck ++ gone ++ hides) 
+                ++ (if !(someUnheard s) then [ ] else if s.careful && !(byOther id) then notGivenOf (mayLack: !mayLack) s.regs.${id} else lib.optional (s.careful || any (n: !s.regs.${id}.pattern.formals.${n}) s.regs.${id}.lacks) (fact "" (has "open"))))) says;
+            m = P.model { program = P.program [ ] (facts ++ struck ++ gone ++ hides ++ unheard ++ saying ++ s.r.declarations); prior = null; complete = true; interpretation = [ { atom = "open"; verdict = "undefined"; } ]; };
+            answers = mapAttrs (_: v: let a = m.resolve v.head; in if a.flag == "U" then "U" else if a.included then "T" else "F") (lib.listToAttrs (map (v: lib.nameValuePair v.head v) (firingsOf s ++ standsSaying s)));
           in
           h: answers.${h} or "F";
 
@@ -400,7 +427,12 @@ rec {
       isTorn = x: any (y: y.id == x.id) torn;
       # where a listing of a policy holds what its effect `d` brings
       partOf = id: d: p: "${p.stand}/includes/${toString (1 + indexOf d.head last.parts.${id})}";
-      foundOf = x: d: if !(own d) || isTorn x then { graph = asideRead; roots = asideRoots "${x.id}/${toString d.index}"; } else {
+      # What was listed in an earlier reading and has no node in the last one: what it brings is not read there. Said by name, for it would be lost
+      # A place that no reading was made for lists policies and nothing else, and nothing is excluded there by anybody: whatever is excluded, or brought to the
+      # place itself, makes a reading. What is included for somebody else from there is read aside (`asideRead`), so there is nothing to miss.
+      unheld = x: last ? graph && (if last.rooted x.id then last.graph.itemAt (last.graph.rootOf "above") == null else any (p: last.graph.itemAt p.key == null) (last.listings.${x.id}.spots or [ ]));
+      foundOf = x: d: if unheld x then throw "den: what policy `${x.name}` brings at ${f.label} cannot be read there: a policy brings itself again, or the aspect that lists it. That is not supported yet; let it bring the content alone"
+        else if !(own d) || isTorn x then { graph = asideRead; roots = asideRoots "${x.id}/${toString d.index}"; } else {
         inherit (last) graph; name = x.id; stands = map (p: p.stand) (last.listings.${x.id}.spots or [ ]); roots = if last.rooted x.id then rootsIn last.graph "above" (indexOf d.head (concatMap (id: last.parts.${id} or [ ]) (attrNames aboveIds))) else concatMap (p: under last.graph p.key (partOf x.id d p)) last.listings.${x.id}.spots; };
       # the roots of what the place's own node `part` holds as its i-th
       rootsIn = g: part: i: let root = g.rootOf part; in under g root "${(g.itemAt root).eid}/includes/${toString i}";
@@ -408,14 +440,14 @@ rec {
       away = concatMap (x: map (d: { key = "${x.id}/${toString d.index}"; inherit (d.payload) includes; }) (filter (d: d.payload ? includes && (!(own d) || isTorn x)) fired.${x.id})) standing ++ f.offered (concatMap (x: map (foundOf x) (ours x)) (filter (x: !(isTorn x)) standing));
       # what is excluded inside the place, and not for all of it: whether it is out of reach below a policy that stands there is asked of the walk
       inside = filter (c: elem (last.flags c.head) surely && !(forAll last c)) (sayers last);
-      asideAsked = question last surely surely // { late = content (attrNames aboveIds) (map (a: { inherit (a) includes; }) away) (lib.unique (concatMap (idsOf last) inside)) (partsOf (atRoot last) (effectsOf last surely) last); aside = true; };
+      asideAsked = question last surely surely // { late = content (attrNames aboveIds) (map (a: { inherit (a) includes; }) away) (lib.unique (concatMap (lastIds) inside)) (partsOf (atRoot last) (effectsOf last surely) last); aside = true; };
       asideRead = seen last asideAsked ((f.ask.kid 0).answer 0);
       asideRoots = key: rootsIn asideRead "aside" (indexOf key (map (a: a.key) away));
       refusals = dropped ++ map whole takers ++ map (x: "den: policy `${x.name}` at ${f.label} has a published header that names fewer arguments than the function takes (${concatStringsSep ", " (attrNames x.pattern.formals)}); what it does not name it would not be given. Name them all") (filter (x: x.pattern.less && missing x == [ ]) (attrValues here));
       # No exclude is dropped without a word: what the last reading could not look for is refused or told (core/call-cut.nix `unfound`), and a channel
       # is refused where a policy says it, or what one brings, since an entity opens and closes it as a whole (core/kernel.nix `enabled`).
-      dropped = let lost = by: ref: if isChannel ref then lib.optional (by != null && !(any (names { inherit ref; }) (attrValues known))) "den: an exclude at ${f.label} names the channel `${ref.name}`, which is no policy listed there; a kind opens and closes it: write `den.schema.host.excludes` or `den.schema.user.excludes`"
-          else lib.optionals (!(ref.__isPolicy or false) && target ref == null) (unfound f.label ref); in
+      dropped = let lost = by: ref: if isChannel ref then lib.optional (by != null && namedIn (attrValues known) (cutOf ref) == [ ]) "den: an exclude at ${f.label} names the channel `${ref.name}`, which is no policy listed there; a kind opens and closes it: write `den.schema.host.excludes` or `den.schema.user.excludes`"
+          else lib.optionals (!(ref.__isPolicy or false) && who.named ref == null) (unfound f.label ref); in
         lib.unique (concatMap (c: lost null c.ref) above ++ concatMap (c: lost c.policyOf c.ref) (filter (c: elem (last.flags c.head) surely) (sayers last)) ++ concatMap (x: concatMap (lost x.by) (saidIn (last.graph.itemAt x.key))) (if last ? told then [ ] else last.graph.says or [ ]));
       # whoever took a name that has two values says so, and nothing else
       two = x: filter (n: length (filter (lib.hasSuffix ":T") (last.end.givenBy.${n} or [ ])) > 1) (attrNames x.pattern.formals);
@@ -459,7 +491,7 @@ rec {
         kids = _: { question = n: if n > 0 then (let s = stateWhere (s: s.kind == "pair" && s.pairs == (n - 1) / 2); in if s == null || s.upperQ == [ ] then null else builtins.elemAt s.upperQ (lib.mod (n - 1) 2)) else if away == [ ] && inside == [ ] then null else asideAsked; kids = _: null; }; };
       stateWhere = is: let go = s: if is s then s else if s.kind == "done" then null else go s.next; in go first;
       # the excludes in force at every one of the policies `ids`, for a scope they open
-      excludedBelow = ids: excluded ++ map (c: c.ref) (filter (c: let nodes = idsOf last c; in nodes != [ ] && all (id: aboveIds ? ${id} == false && all (p: !(any (k: elem (asideRead.aspectOf (asideRead.itemAt k)) nodes) (below p.stand))) last.listings.${id}.spots) ids
+      excludedBelow = ids: excluded ++ map (c: c.ref) (filter (c: let nodes = lastIds c; in nodes != [ ] && all (id: aboveIds ? ${id} == false && all (p: !(any (k: elem (asideRead.aspectOf (asideRead.itemAt k)) nodes) (below p.stand))) last.listings.${id}.spots) ids
         || nodeless c.ref && (!c.policy || nodes == [ ]) && all (id: aboveIds ? ${id} == false && all (p: let on = last.graph.items.${p.key}.cuts or [ ]; in on != [ ] && all (any (m: m.id == c.id)) on) last.listings.${id}.spots) ids) inside);
       # what is excluded for one entity below alone, surely or perhaps
       aimed = filter (c: c.only != { } && c.flag != "F") (map (c: { inherit (c) ref; only = aimOf last c.policy; flag = last.flags c.head; }) (cutsSaid last));

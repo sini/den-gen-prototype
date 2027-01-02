@@ -1,55 +1,32 @@
-{ lib, aspectKey ? null }:
+{ lib, gen }:
 let
-  inherit (import ./same.nix { nodeData = { }; }) qualified;
-  # A copy of an aspect that was given a name of its own (`b // { name = "bb"; }`) is another one: known by what it copies and that name. The
-  # names of the tree are written nowhere, and those of a function are its place.
-  copyOf = v:
-    let of = if v ? key && v ? id_hash then (if builtins.unsafeGetAttrPos "name" v == null then null else v.key) else if v.__guard or false && aspectKey != null && v.meta.loc or [ ] != [ ] && v.name or null != toString (lib.last v.meta.loc) then aspectKey v else null; in
-    v.meta.__denCopy or (if of == null || v.name or null == null || lib.hasPrefix "den:" of || v.name == lib.last (lib.splitString "/" of) then null else { copy = of; inherit (v) name; });
-  callOf =
-    v:
-    if !builtins.isAttrs v then
-      null
-    else if v ? meta.denCall then
-      v.meta.denCall
-    else if copyOf v != null then
-      copyOf v
-    else if qualified v != null then
-      { qualified = qualified v; }
-    else
-      null;
-  target =
-    v:
-    if copyOf v != null then
-      copyOf v
-    else if v ? meta.__denEdit then
-      { declared = v.meta.__denEdit; }
-    else if v ? key && v ? id_hash then
-      { declared = v.key; }
-    # an aspect written as a function
-    else if v.__guard or false && aspectKey != null then
-      { declared = aspectKey v; }
-    else
-      callOf v;
-  callsIn = refs: builtins.filter (c: c != null) (map callOf refs);
-  isCut =
-    cut: call:
-    call != null
-    # what another flake's aspect is named by covers what is nested in it
-    && builtins.any (c: c == call || call ? battery && c == { inherit (call) battery; } || call ? qualified && c ? qualified && lib.take (builtins.length c.qualified) call.qualified == c.qualified) cut;
+  inherit (import ./occurrence.nix { inherit lib gen; }) of named covers takes telling;
   keyOf = builtins.toJSON;
+  # a list as it is written, where nobody merged what a function gave
+  listed = v: if builtins.isList v then builtins.concatMap listed v else if (v._type or null) == "merge" then builtins.concatMap listed v.contents
+    else if (v._type or null) == "if" then lib.optionals v.condition (listed v.content) else if v ? _type && v ? content then listed v.content else [ v ];
   enterValue =
     cut: entry:
     let
-      here = callOf entry;
-      own = target entry;
-      below = builtins.filter (x: x != null) (map target (entry.excludes or [ ]));
+      own = of entry;
+      below = builtins.filter (x: x != null) (map named (listed (entry.excludes or [ ])));
     in
-    if own != null && isCut below own then
+    if covers (telling below) own then
       throw "den: an exclude cannot depend on its own position ${builtins.toJSON own}"
     else
-      lib.optional (!(isCut cut here || isCut cut own)) (lib.unique (cut ++ below));
-  cutKey = cut: lib.sort lib.lessThan (map (c: c.id or (keyOf c)) cut);
+      lib.optional (!(takes (telling cut) entry)) (lib.unique (cut ++ below));
+  identity = x: keyOf [ (x.eid.id or x.eid) (x.oid.id or x.oid) ];
+  # The three lists of a class go by position. `keeps`: node -> whether what has an identity stays, or null where nothing goes
+  listsOf = p: keeps:
+    let
+      only = node: class: xs: let stays = keeps node; in if xs == [ ] || stays == null then xs else
+        let eids = p.nodes.${node}.elementIds.${class}; oids = p.instanceIds.${node}.${class}; in
+        lib.concatLists (lib.imap0 (i: x: lib.optional (stays (identity { eid = builtins.elemAt eids i; oid = builtins.elemAt oids i; })) x) xs);
+    in {
+      instanceIds = builtins.mapAttrs (node: builtins.mapAttrs (only node)) p.instanceIds;
+      nodes = builtins.mapAttrs (node: entry: entry // { classes = builtins.mapAttrs (only node) entry.classes; elementIds = builtins.mapAttrs (only node) entry.elementIds; }) p.nodes;
+    };
+  cutKey = cut: lib.sort lib.lessThan (map (c: if c ? of then keyOf [ c.of c.id or true ] else c.id or (keyOf c)) cut);
   # A graph without what is cut on the way: the walk carries what is cut, and an item stays if it meets it on a way that does not cut it.
   # `enter`: what is cut so far -> an item -> what is cut below it, or nothing where the way cuts the item itself. Each item says what is cut
   # on every way to it (`cuts`).
@@ -83,12 +60,9 @@ in
 {
   inherit
     unfound
-    target
-    callOf
-    callsIn
-    copyOf
-    isCut
     keyOf
+    identity
+    listsOf
     enterValue
     without
     ;

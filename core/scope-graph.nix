@@ -4,6 +4,8 @@
   lib,
   kinds,
   fire,
+  # a scope -> the place it is, settled as the entity it holds, or null
+  placeOf,
   roots,
 }:
 let
@@ -21,7 +23,7 @@ let
     ;
   mint = gen.identity.hashIdentity;
   early = import ./early-binding.nix;
-  aspectOf = (import ./call-cut.nix { inherit lib; inherit (gen.aspects) aspectKey; }).target;
+  who = import ./occurrence.nix { inherit lib gen; };
   identity =
     kind: value:
     let
@@ -138,7 +140,7 @@ let
     frame:
     let
       here = invoke f;
-      f = frame // {
+      own = {
         inherit (here) fired direct pending bound settledHere gives graph isRead excluded aimed excludedBelow doubtful asks aside held lists regs unmet;
         # what it hands on, beside what it was handed itself
         opened = { inherit (here) before; };
@@ -149,6 +151,9 @@ let
           kids = j: if j == 0 then here.asked.kids 0 else if j <= length f.children then (builtins.elemAt f.children (j - 1)).asked else null;
         };
       };
+      # who is an entity asks by its own name, and nothing here
+      place = placeOf frame;
+      f = frame // mapAttrs (n: v: if place == null then v else if n == "asked" then null else place.${n}) own;
     in
     f;
   childrenOf =
@@ -184,10 +189,10 @@ let
           record = o: mapAttrs identity o.d.payload.bindings;
           cut = f.excludedBelow (lib.unique (map (o: o.d.support.creator) xs));
           # What a host or a user excludes is no longer there to be asked for, nor what only that brought. An early yes about it is refused.
-          gone = if f ? initial then filter (t: t != null) (map aspectOf (filter (r: !(r.__isPolicy or false)) cut)) else [ ];
+          gone = if f ? initial then filter (t: t != null) (map who.of (filter (r: !(r.__isPolicy or false)) cut)) else [ ];
           asked = n: v: if !(f.survives ? ${n}) then v else v // {
             hasAspect = early.asking (ref:
-              if v.hasAspect ref && !(elem (aspectOf ref) gone) && f.survives.${n} ref then true
+              if v.hasAspect ref && !(who.covers gone (who.of ref)) && f.survives.${n} ref then true
               else throw "den: pending hasAspect at ${frame.label} for an aspect that is excluded above it; ${early.instead}");
           };
           # The record each of them hands over. An entity of a registry is joined with it where it stands (`saidAt`, kernel.nix); of any other kind this

@@ -27,7 +27,7 @@ let
       given = v: let formals = if lib.isFunction v then lib.functionArgs v else { }; own = builtins.intersectAttrs formals context; in
         if own != { } then lib.setFunctionArgs (args: v (args // own)) (removeAttrs formals (builtins.attrNames own)) else if v ? imports then v // { imports = map given v.imports; } else v;
       # each thing that stands there by itself: who brought it, and what was cut, is decided
-      held = found: map (v: builtins.mapAttrs (_: given) (builtins.intersectAttrs classes v) // lib.optionalAttrs (v ? meta.denCall) { meta = { inherit (v.meta) denCall; }; })
+      held = found: map (v: builtins.mapAttrs (_: given) (builtins.intersectAttrs classes v) // lib.optionalAttrs (v ? meta.denOf) { meta = { inherit (v.meta) denOf; }; })
         (builtins.filter builtins.isAttrs (map decide.valueOf (decide.below found)));
       includes = builtins.filter (v: v != { }) (lib.optionals (f.graph != null) (held f.lists) ++ lib.concatMap (d: if d.payload ? module then [ { ${d.payload.class} = d.payload.module; } ] else lib.optionals (d ? found) (held d.found)) f.fired)
         # A name that no system and no scope below one holds is refused. The outputs of all systems are listed together, before

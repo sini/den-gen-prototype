@@ -26,6 +26,8 @@
   isInert,
   # whether a scope below a created one is a node of the fleet's graph itself, and so nobody else's to walk
   isNode,
+  # a scope -> the place it is, where it is an entity's, or null
+  placeOf,
   # what a list holds where its conditions are decided (core/conditional.nix)
   conditional,
   isKind,
@@ -38,6 +40,7 @@ let
       lib
       kinds
       fire
+      placeOf
       roots
       ;
   };
@@ -191,7 +194,7 @@ graph // {
   # Continue from the very firing that the parent used for its own content.
   start = row: initial: graph.open (root // {
         inherit initial;
-        inherit (row) waiting cut written doubt survives ask before listed receives offered attached ofScope upper;
+        inherit (row) waiting cut written doubt survives ask before listed receives offered attached ofScope upper settled;
         key = row.id;
         inherit (row) context sources kind;
         name = row.context.${row.kind}.name or row.kind;

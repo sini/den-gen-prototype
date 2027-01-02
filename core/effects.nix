@@ -101,7 +101,7 @@
       lib,
       H,
       rows,
-      aspectKey,
+      who,
       active,
       expand,
       discovery,
@@ -118,6 +118,7 @@
       readingAt,
       # position -> name -> the key of what a declaration brings there
       placedKey,
+      callsMeet,
       # whether a scope is an entity of its own, or lets nothing out, so that what is built above it does not hold it
       isApart,
     }:
@@ -129,7 +130,6 @@
         filter
         mapAttrs
         ;
-      cuts = import ./call-cut.nix { inherit lib aspectKey; };
       receivers = lib.listToAttrs (lib.concatMap (k:
         let row = rows.${k}; in map (id: lib.nameValuePair id row.host)
           ([ row.id ] ++ lib.optional (row.ownHash or null != null) row.ownHash)
@@ -176,10 +176,10 @@
         in x.included.unnamed && !(direct x && !(a.site.content or false) && !(lib.hasPrefix "<" a.site.display));
       # What a row opened below itself, once it is settled.
       openedAt =
-        { row, direct, start }:
+        { row, direct, start, saidAbove }:
         let opens = builtins.any (a: a.d.ctor == "member" || a.d.payload ? scopeTarget && row.kind != "flake-parts" && (row.focus == null || a.d.payload.scopeTarget != "user")) direct; in
-        if !opens || row.focus == null && row.kind == "host" && builtins.any (a: a.d.declaredUser or false) direct then unopened
-        else discovery.below row (if row.focus == null then start else start // { children = filter (f: f.kind != "user") start.children; });
+        # who is given there as a user has his place in the graph that holds him
+        if !opens then unopened else discovery.below row (start // { children = filter (f: f.kind != "user" || row.focus == null && row.kind != "host" && !(builtins.all (s: saidAbove (s.creator or "")) f.supports)) start.children; });
       unopened = { scopes = [ ]; effects = [ ]; guests = [ ]; };
       # What stands at an entity: the place decides (core/decide.nix), and each effect it gives gets its receiver here.
       # `up`: the finished place of the host above, or null.
@@ -200,11 +200,13 @@
             waiting = row.waiting ++ filter (x: builtins.all (k: !(builtins.elem k x.needs or [ ]) || row.sources.${k} or x.only.${k} == x.only.${k}) (attrNames x.only or { })) (if up != null then up.pending else row.pending);
             upper = if up == null then null else up.asks;
             ofScope = key;
-            attached = map (a: { inherit (a.d.payload) includes; }) attached;
+            attached = map (a: { inherit (a.d.payload) includes; }) attached ++ row.holds;
             receives = d: !(forMember { inherit row d; }) && builtins.elem (d.payload.receiver.id_hash or row.id) ([ row.id ] ++ lib.optional (row.ownHash != null) row.ownHash);
-            offered = concatMap (found: concatMap offersOf (walk found));
+            offered = concatMap (found: concatMap (offersOf row.offers) (walk found));
           };
-          start = discovery.start (current // lib.optionalAttrs (!row.lists && current.cut == [ ]) { listed = { roots = [ ]; }; }) [ ];
+          start = if before == null then asked else before.place;
+          before = if up == null then row.settledBefore else null;
+          asked = discovery.start (current // lib.optionalAttrs (!row.lists && current.cut == [ ]) { listed = { roots = [ ]; }; }) [ ];
           # The items below some of a reading, each with what it is written in. `stands`: where the policy `name` is listed: what it brings at each
           # of them is one, known by the policy and not by the listing.
           walk = { graph, roots, stands ? [ ], name ? "" }: map (x: x // { subtree = [ x ] ++ lib.optionals ((import ./decide.nix { inherit lib; }).elementOf x.item == null) (walk { inherit graph stands name; roots = x.item.successors; }); }) (expand {
@@ -216,19 +218,24 @@
           at = stands: name: graph: above: k: let
             item = graph.itemAt k; included = describe graph item; id = item.eid.id or (if item.eid == null then "${item.oid}:${k}" else item.eid);
             stand = if builtins.length stands < 2 then null else lib.findFirst (s: lib.hasPrefix "${s}/includes/" id) null stands;
-          in {
-            at = k; inherit item above included; inherit (included) origin key; offer = false;
             value = (import ./decide.nix { inherit lib; }).valueOf item;
+            # an equal call that another one brings, or that is listed, is this one (`nameOf`)
+            # What a function gave is nobody else's: a scope that a policy opened, or a name that one gives, may be all that tells two of them apart.
+            shared = if graph.instantiates or { } ? ${id} then null else who.shared (if above == null then null else above.shared) id null value;
+          in {
+            at = k; inherit item above included value shared; inherit (included) origin key; offer = false;
             site = if stand == null then id else name + lib.removePrefix stand id;
           };
           # what an aspect at a user gives its host
-          offersOf = x: lib.optionals (row.offers && builtins.isAttrs x.value) (let of = x.value.provides or null; in
+          offersOf = offers: x: lib.optionals (offers && builtins.isAttrs x.value) (let of = x.value.provides or null; in
             map (n: { key = "offer/${x.site}/${n}"; includes = [ of.${n} ]; }) (filter (n: builtins.isAttrs of && of ? ${n}) [ "to-hosts" (row.context.host.name or "") ]));
           positionsOf = f: d: if !(d ? found) then [ ] else let here = walk d.found; in
-            here ++ concatMap (o: map (x: x // { offer = true; }) (walk (f.aside o.key))) (concatMap offersOf here);
+            here ++ concatMap (o: map (x: x // { offer = true; }) (walk (f.aside o.key))) (concatMap (offersOf row.offersStill) here);
           # The site of a policy that stands in what another brought is the other's.
           standsWith = id: seen: let at = row.site id; by = (lib.findFirst (s: s.by != null) { by = null; } (start.regs.${id}.spots or [ ])).by; in
             if at ? provided || by == null || builtins.elem by seen then { provided = at.provided or false; hostSide = row.registeredAtHost id; } else standsWith by (seen ++ [ id ]);
+          # Whether a policy that fired at the host reads nothing new here: what it gives for the host, a user of his among it, it gave there.
+          saidAbove = p: up != null && current.before ? ${p} && (let x = start.regs.${p}; in !x.pattern.whole && builtins.all (n: up.bound.sources.${n} or null == start.bound.sources.${n} or null) (attrNames x.pattern.formals));
           entry =
             f: d:
             let
@@ -294,7 +301,7 @@
               id = H "den-effect" (attrNames fields) (l: fields.${l});
               inherit admitted key p site repeated;
               # What a function gave for one entity, and reads nothing new here, says what it said above, and the host has its part.
-              said = repeated && up != null && (let x = start.regs.${p}; in (x.only or { }) ? ${row.kind} && !x.pattern.whole && builtins.all (n: up.bound.sources.${n} or null == current.sources.${n} or null) (attrNames x.pattern.formals));
+              said = repeated && (start.regs.${p}.only or { }) ? ${row.kind} && saidAbove p;
               # what stands in a scope opened below reads that scope; a module is read when all is settled, and then asks the finished entity
               row = if f.key == start.key then row // { inherit (f.bound) context sources; } else row // {
                 inherit (f.bound) context sources;
@@ -324,17 +331,17 @@
           creates = a: a.d.payload ? scopeTarget && row.kind != "flake-parts";
           later = a: (creates a || a.d ? chained || a.d.ctor == "member") && row.kind == "user" && row.registeredAtHost a.p && row.registrant a.p != key;
           # what was opened below
-          opened = openedAt { inherit row direct start; };
+          opened = openedAt { inherit row direct start saidAbove; };
           here = map ({ f, d }: entry f d) opened.effects;
           dispatched =
             if builtins.any later direct then
               throw "den: policy '${(lib.findFirst later null direct).site.display}' returned a resolve effect at scope '${row.scopeName}' through late dispatch; use den.schema.${row.kind}.includes"
-            else if row.kind == "host" && row.focus == null && builtins.any (a: a.d.declaredUser or false) direct then
-              map (a: if !(a.d.declaredUser or false) then a else a // { userFrame = start; }) (filter (a: !creates a || a.d.declaredUser or false) direct)
             else
               filter (a: !(creates a)) direct ++ here;
         in {
           inherit dispatched start row opened;
+          # what its content is left with: the users' as well, where the list waits for one of them
+          reading = if before != null && before.listed != null then asked.graph else start.graph;
           # what guests hold
           guests = map ({ f, d }: entry f d) opened.guests;
         };
@@ -343,7 +350,7 @@
       hostFired = mapAttrs (key: row: fire key row null) hosts;
       # what a host's own policies, or a place above it, exclude there
       excludedFirst = k: if hosts ? ${k} then aspectsOf hostFired.${k}.start.excluded else [ ];
-      aspectsOf = refs: map cuts.target (filter (ref: !(ref.__isPolicy or false)) refs);
+      aspectsOf = refs: filter (o: o != null) (map who.named (filter (ref: !(ref.__isPolicy or false)) refs));
       requests = mapAttrs (key: row:
         let
           result = hostFired.${key};
@@ -361,6 +368,8 @@
           failed = true;
           original = builtins.deepSeq paths (throw "den: refused policy output at ${key}");
         }) hosts;
+      # whether a place gives its host a user: what else it opens is not looked at, so a broken name there stays its own host's
+      givesUser = place: builtins.any (d: d.payload.scopeTarget or null == "user" && d.payload.bindings.user or { } ? name) place.fired;
       placeAt = key: placesFired.${key};
       placesFired = if !active then { } else mapAttrs (_: r: r.start) (hostFired // memberFired // createdFired);
       # of a host that refuses nothing is known: it says so in its own build
@@ -378,6 +387,7 @@
           standing = by (c: c.stands) (filter (c: c.stands != null) (stood ++ concatMap contributed (concatMap (k: (openingAt k).guests or [ ]) here)));
           routes = filter (a: a.d.ctor == "deliver" && a.d.payload ? route) reached;
           occurrences = by (x: x.node) (concatMap occurring everything);
+          emitted = by (x: x.node) (concatMap emitting (everything ++ concatMap (k: (openingAt k).guests or [ ]) here));
         });
       # the host of a node, and of what stands beside it
       over = node: ofHost.${rows.${lib.removePrefix "provided-" node}.host or ""} or null;
@@ -468,9 +478,9 @@
               source = if self then placeOf a else row.host;
               prepare = node: class: module:
                 if readingAt == null then policyClass (row.settled or row.context) (aspect.meta or null) module
-                else readingAt { inherit node source; written = writtenIn position; key = { name = "den:${class}@${position.site}"; at = ":anon-1"; }; } (policyClass (row.settled or row.context) (aspect.meta or null) module);
+                else readingAt { inherit node source; written = writtenIn position; key = { name = "den:${class}@${nameOf row position module}"; at = ":anon-1${lib.optionalString (position.shared or null != null) ":anon-1:anon-1"}"; }; } (policyClass (row.settled or row.context) (aspect.meta or null) module);
               has = filter (c: aspect ? ${c}) classNames;
-              everything = node: map (c: at node c position.site source (aspect.${c} != null) (prepare node c aspect.${c})) (
+              everything = node: map (c: at node c (nameOf row position aspect.${c}) source (aspect.${c} != null) (prepare node c aspect.${c})) (
                 # what a battery sets on the host goes there from the user itself
                 filter (c: node == a.key || node == row.host || c != "den:to-host") has
               );
@@ -494,9 +504,9 @@
               let
                 dest = spec.class or class;
               in
-              lib.optional (aspect.${dest} or null != null) (at row.host dest position.site source true (prepare row.host dest aspect.${dest}));
+              lib.optional (aspect.${dest} or null != null) (at row.host dest (nameOf row position aspect.${dest}) source true (prepare row.host dest aspect.${dest}));
         in
-        if d.ctor == "realize" || a ? userFrame then
+        if d.ctor == "realize" then
           [ ]
         else if spec ? refusedHere then
           # the host refuses, and so does whatever is built from the place it concerns, in any class
@@ -551,19 +561,25 @@
           in
           [ (at node dest provided null true (module node) // { kept = dest == "os"; }) ]
           ++ lib.optional (own && dest != "os" && (a.hostSide || row.accepts dest)) (again (at "provided-${a.key}" dest provided null true (module "provided-${a.key}")));
+      # How a thing that is brought is known in its host, where another call of the same aspect stands there
+      nameOf = row: x: content: if x.shared or null != null && callsMeet row.host x.shared.of && x.shared.name != null && !(who.isApplied content) then x.shared.name else x.site;
       heldIn = a: a.row.childScope.hidden or false && !a.addressed;
-      guestsHold = concatMap ({ r, ... }: r.guests) openings;
       # What is built from a place holds what policies gave there and at the scopes opened below it, as far as the next entity.
       openedUnder = builtins.groupBy (s: s.parent) (filter (s: !s.apart) scopes);
       within = place: map (x: x.key) (builtins.genericClosure {
         startSet = [ { key = place; } ];
         operator = x: map (s: { inherit (s) key; }) (openedUnder.${x.key} or [ ]);
       });
+      # what an effect emits
+      emitting = a:
+        if !(a.d.payload ? includes) || !a.admitted || forMember a then [ ]
+        else map (x: { node = if (a.d.payload.receiver.id_hash or a.row.id) == a.row.id then placeOf a else a.row.host; oid = nameOf a.row x null; called = if x.shared or null != null && who.isListed x.value then x.shared.of else null; label = "a part ${if a.site.display == "scope-content" || a.site.display == "include" then "of a kind's includes" else "that policy `${a.site.display}` includes"}"; unnamed = unnamedAt a x; entry = x.value; })
+          (filter (x: !x.offer && builtins.isAttrs x.value) a.positions);
       # the admitted positions, even where an aspect has no class content
       occurring = a:
         let spec = a.d.payload or {}; self = (spec.receiver.id_hash or a.row.id) == a.row.id; in
         if !(spec ? includes) || !a.admitted || forMember a then []
-        else map (x: x // { node = if x.offer then "provided-${a.key}" else if self then a.key else a.row.host; }) (filter (x: x.origin != null) a.positions);
+        else map (x: x // { by = a.site.display; node = if x.offer then "provided-${a.key}" else if self then a.key else a.row.host; }) (filter (x: x.origin != null || x.value ? meta.denOf) a.positions);
       # Who is named as a receiver where he cannot be one, and by whom. He refuses as well as the sender, for what was meant for him is missing.
       # Nothing is asked of the others but what their policies decided; one whose decisions throw says so in its own build.
       misnamed = builtins.groupBy (x: x.to) (concatMap (k:
@@ -575,7 +591,7 @@
       given = host: place: class: concatMap (c: lib.optionals (c.class == class || c.class == null) c.modules) (at host "standing" place);
     in
     {
-      inherit outputRequests excludedFirst requestOf applicationOf liftsOut contentAt scopeKey placeOf within;
+      inherit givesUser outputRequests excludedFirst requestOf applicationOf liftsOut contentAt scopeKey placeOf within;
       # place -> class -> its modules of what policies gave there, and the routes that stand there
       standingAt = place: given (overAny place) place;
       # the same of a place below the host of `row`
@@ -587,15 +603,17 @@
       reachedOf = h: ofHost.${h}.reached or [ ];
       routesOf = h: ofHost.${h}.routes or [ ];
       broughtAt = node: at (over node) "brought" node;
-      frameAt = key:
-        let item = lib.findFirst (a: a ? userFrame) null (requests.${key}.fired or []);
-        in if item == null then null else item.userFrame;
-      userFrames = lib.listToAttrs (map (a: lib.nameValuePair a.key a.userFrame) (filter (a: a ? userFrame) hostPass.reached));
       spawnsAt = k: if !(members ? ${k}) then [ ] else filter (a: a.d.ctor == "deliver" && a.d.payload ? spawn) (passes.${k} or [ ]);
       inherit scopes;
       pipes = builtins.groupBy placeOf (
         filter (a: a.d.ctor == "deliver" && a.d.payload ? pipe) (hostPass.reached ++ memberPass.reached ++ createdPass.reached)
       );
+      # A host that cannot be read, or whose users cannot, has no part in what the others hear. Who hears them stops with it, by its own error: who
+      # collects, at any such host; who only asks who sends to all, at one that sends, or may for all that can be told of it.
+      unheard = lib.genAttrs [ "collected" "sent" ] (by: builtins.deepSeq (map (k:
+        if rows.${k}.focus ? broken then rows.${k}.focus.broken
+        else if requests.${k}.failed && (by == "collected" || builtins.any (d: d.payload ? pipe) hostFired.${k}.start.direct) then requests.${k}.original else null
+      ) (attrNames hosts)) null);
       bindings = local;
       pending = mapAttrs (_: r: if r.failed then r.original else lib.unique (map (x: { inherit (x) name needs; }) r.start.pending)) requests;
       # Inspection reads only surviving cuts. No discarded policy is invoked for its explanation.
@@ -604,17 +622,19 @@
           (filter (ref: ref.__isPolicy or false) (a.d.payload.cut or []))
       ) (hostPass.reached ++ memberPass.reached ++ createdPass.reached));
       # entity -> what is excluded there, battery calls among it, which are no aspects of the graph
-      cutAt = key: if !active || !(rows ? ${key}) then [ ] else filter (t: t != null) (aspectsOf (placeAt key).excluded);
+      cutAt = key: if !active || !(rows ? ${key}) then [ ] else aspectsOf (placeAt key).excluded;
       # the scopes opened at an entity
+      # the place of a host whose own policies give it users. One that cannot be read gives none, and says why in its own build
+      frameAt = key: if requests ? ${key} && !requests.${key}.failed && givesUser requests.${key}.start then requests.${key}.start else null;
+      # a host's place, asked of it alone: whether any other lists a policy is no question here, since that one may be asking
+      # the same for a graph that takes it over: where no policy stands anywhere nobody answers what a place asks, and there is none
+      answeredAt = key: if active && hostFired ? ${key} then hostFired.${key}.start else null;
+      startAt = key: if hostFired ? ${key} then hostFired.${key}.start else null;
       childrenAt = key: if active && placesFired ? ${key} then (placeAt key).children else [ ];
       # entity -> the reading it was decided by, or null where nothing was brought or excluded there
-      readAt = key: if !active || !(rows ? ${key}) || !(settledHost rows.${key}.host || rows.${key}.created) then null else (placeAt key).graph;
-      # What policies include emits attributes where it stands, as what is included by hand does.
-      emitted = builtins.groupBy (x: x.node) (concatMap (a:
-        if !(a.d.payload ? includes) || !a.admitted || forMember a then [ ]
-        else map (x: { node = if (a.d.payload.receiver.id_hash or a.row.id) == a.row.id then placeOf a else a.row.host; oid = x.site; label = "a part ${if a.site.display == "scope-content" || a.site.display == "include" then "of a kind's includes" else "that policy `${a.site.display}` includes"}"; unnamed = unnamedAt a x; entry = x.value; })
-          (filter (x: !x.offer && builtins.isAttrs x.value) a.positions)
-      ) (hostPass.reached ++ memberPass.reached ++ createdPass.reached ++ guestsHold));
+      readAt = key: if !active || !(rows ? ${key}) || !(settledHost rows.${key}.host || rows.${key}.created) then null else (hostFired.${key} or memberFired.${key} or createdFired.${key}).reading;
+      # What policies include emits attributes where it stands, as what is included by hand does. A place is asked of its own host.
+      emittedAt = place: at (overAny place) "emitted" place;
       occurrencesAt = node: at (over node) "occurrences" node;
       occurrences = concatMap (h: attrValues h.occurrences) (attrValues ofHost);
       # what each entity asks of the walk while its policies are decided
@@ -624,6 +644,12 @@
       # what a host's own policies add to it beside content: why it is refused, and the names bound there
       modulesAt = k: if !active || !(hosts ? ${k}) then [ ] else lib.optional requests.${k}.failed requests.${k}.original
         ++ map (x: throw "den: policy `${x.a.site.display}` at ${x.a.row.scopeName} names ${rows.${k}.scopeName} as the receiver of what it sends, and that is no entity it fires for; a receiver is the source entity or one of its ancestors. Built all the same, it would lack what was sent") (misnamed.${k} or [ ])
+        # what a host takes of its users is settled before a policy brings anything; what it takes already may come again
+        ++ map (x: throw "den: policy `${x.by}` at ${rows.${k}.scopeName} includes `den.batteries.${if builtins.any (a: a.provides or false) x.value."den:accepts" then "mutual-provider" else "user-aspects"}`, by which a host takes what its users write for it, and it is too late for that; list it in `den.schema.host.includes` or in the host's aspect")
+          (filter (x: builtins.isAttrs x.value && !(builtins.all (a: builtins.elem a rows.${k}.accepted) x.value."den:accepts" or [ ])) (at (over k) "occurrences" k))
+        # asked once more with the users it was given, a place may give another one: who is a user was decided without him
+        ++ map (f: throw "den: policy `${(builtins.head f.supports).policy}` gives ${rows.${k}.scopeName} the user `${f.name}` only because of another user that a policy gives there, and who the users are is decided before that. Let it ask for no user, and list it where nothing waits for one")
+          (filter (f: f.kind == "user" && rows.${k}.focus != null && !(builtins.any (u: u.key == f.key) rows.${k}.focus.children)) (placeAt k).children)
         ++ lib.optional (local.${k} != { }) { _module.args = local.${k}; };
     };
 }

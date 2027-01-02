@@ -71,12 +71,13 @@ let
 in
 rec {
   inherit copy;
-  # Whether an exclude of `ref` takes the policy `x`: that record, by its declaration, or that very value where there is none, and what Den's
-  # own copies wrap. Never a name.
-  takes = ref: x: let
-      origin = path ref;
-      wraps = v: path v == origin && (origin != null || ref == v) || (let w = wrapped v; in w != null && wraps w);
-    in origin != null && origin == x.origin or null || x ? value && wraps (builtins.head x.value);
+  # An exclude of a policy takes that record, by its declaration (`origin`), or that very value where there is none, and what Den's own copies wrap.
+  # Never a name. `xs`: the policies it may take -> an exclude, as `cutOf` has it -> those it takes, each looked for by its declaration.
+  taken = xs: let
+      kin = v: if v == null then [ ] else [ { origin = path v; value = v; } ] ++ kin (wrapped v);
+      known = map (x: { inherit x; kin = (if x.origin or null != null then [ { inherit (x) origin; } ] else [ ]) ++ (if x ? value then kin (builtins.head x.value) else [ ]); }) xs;
+      byOrigin = builtins.zipAttrsWith (_: of: of) (map (k: builtins.listToAttrs (map (y: { name = y.origin; value = k.x; }) (builtins.filter (y: y.origin != null) k.kin))) known);
+    in c: if c.origin != null then byOrigin.${c.origin} or [ ] else map (k: k.x) (builtins.filter (k: builtins.any (y: y.origin == null && c.ref == y.value) k.kin) known);
   # the declaration a policy is, or is a copy of by Den's `strict`, `when` or `for`; null where neither is known
   registration = v: let o = path v; w = wrapped v; in if o != null then o else if w != null then registration w else null;
   # Whether a function that names no argument can read what it is given. `x:` can, and `{ ... }@x:`; `{ ... }:` cannot, and `_:` says it
@@ -90,7 +91,7 @@ rec {
     if !(builtins.isFunction fn) then true
     else if name == "policyArguments" then readsScope (fn requestBody)
     else name != null && name != "_";
-  bodyOf = origin: f: let fn = if f.meta.__denFul or false then f.__functor f else f; in if origin != null && builtins.isFunction fn && (let r = builtins.fromJSON origin; in r ? loc && !(r ? scope)) then fn requestBody else fn;
+  bodyOf = origin: f: let fn = if f.meta.__denFul or false then f.__fn else f; in if origin != null && builtins.isFunction fn && (let r = builtins.fromJSON origin; in r ? loc && !(r ? scope)) then fn requestBody else fn;
   group = includes: { inherit includes; };
   isGroup = v:
     let pos = at "includes" (group [ ]);

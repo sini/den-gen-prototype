@@ -56,7 +56,7 @@ let
             && den.aspects ? os-user-class-fwd
             && builtins.elem class user.classes
             && (class != "maid" || host.class == "nixos")
-            && !(den.lib.acceptance.acceptsExplicitly ctx host user)
+            && !(den.lib.acceptance.accepts ctx host user)
           )
           (
             policy.provide {
@@ -64,8 +64,6 @@ let
               receiver = host;
               module =
                 _: den.lib.aspects.resolve host.class (den.lib.acceptance.atCtx ctx den.aspects.os-user-class-fwd);
-              __standDown = den.lib.acceptance.accepts ctx host user;
-              __standDownAspect = "os-user-class-fwd";
             }
           );
     in

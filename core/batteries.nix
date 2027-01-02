@@ -24,6 +24,8 @@ let
     batteryArgs = args;
   };
   nameOf = n: "den:batteries:${n}";
+  who = import ./occurrence.nix { inherit lib gen; };
+  battery = n: "aspects:${nameOf n}";
   fixed = builtins.filter (n: bound.batteryAspects ? ${nameOf n}) (
     builtins.attrNames bound.public.batteries
   );
@@ -74,14 +76,13 @@ let
       entry
       // {
         # the battery itself names every call of it
-        meta = entry.meta or { } // { denCall.battery = name; };
+        meta = entry.meta or { } // { denOf.of = battery name; };
         __functor =
           self: x:
           let
             r = entry.__functor self x;
           in
-          if builtins.isAttrs r && r ? name then r // { meta.denCall = { battery = name; instance = r.name; }; }
-          else if builtins.isAttrs r then removeAttrs r [ "meta" ] else r;
+          if builtins.isAttrs r then who.called (battery name) x (removeAttrs r [ "meta" ]) else r;
       }
     else
       entry;
@@ -132,13 +133,14 @@ let
         __functor =
           _:
           { users }:
-          removeAttrs (bound.public.batteries.user-aspects { inherit users; }) [
+          # one call of it; as in Den an exclude of the battery itself keeps its calls
+          who.called "${battery "user-aspects"}()" { inherit users; } (removeAttrs (bound.public.batteries.user-aspects { inherit users; }) [
             "includes"
             "meta"
           ]
           // {
             "den:accepts" = [ { inherit users; } ];
-          };
+          });
       };
     };
 in

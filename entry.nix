@@ -433,7 +433,6 @@ let
               inherit withSystem;
               inherit (config) den;
             };
-            transition = config.den.lib.migrations.transitionActive;
             policiesDecl = builtins.mapAttrs (_: p: p.fn) config.den.policies;
             policyValues = config.den.policies;
             schema = options.den.schema.definitionsWithLocations ++ ctxSchemaDefs ++ [
@@ -455,6 +454,9 @@ let
             aspects = options.den.aspects.definitionsWithLocations;
             default = options.den.default.definitionsWithLocations;
             classes = [ {file="<den outputs>"; value=lib.genAttrs defaults.outputs (_: {});} ] ++ options.den.classes.definitionsWithLocations;
+            # a namespace may declare classes, and so may each aspect in it
+            classesBeside = let spaces = builtins.attrValues config.den.ful; in
+              lib.mergeAttrsList (map (ns: ns.classes) spaces ++ lib.concatMap (ns: map (n: ns.${n}.classes or { }) (builtins.attrNames (removeAttrs ns [ "schema" "classes" "_" ]))) spaces);
             attributes = map coerceAttrDef options.den.attributes.definitionsWithLocations;
             inherit (config.den) reservedKeys;
           };
@@ -586,9 +588,10 @@ let
             };
             migrations = {
               user-host-content.acknowledged = lib.mkOption {
-                type = lib.types.bool;
-                default = false;
-                description = "Adopt the end state of Den #694 now: a host takes what its users write for it only through a battery it includes.";
+                internal = true;
+                visible = false;
+                type = lib.types.nullOr lib.types.raw;
+                default = null;
               };
               anonymous-predicates.suppressWarnings = lib.mkOption {
                 type = lib.types.bool;
@@ -675,7 +678,7 @@ let
                       schemaEntry = (config.den.schema or { }).${kind} or { };
                     in
                     if entityKindsSet ? ${kind} then
-                      (core.resolveEntity kind augmentedCtx) // { meta = { }; }
+                      config.den.lib.migrations.checkEnded (core.resolveEntity kind augmentedCtx) // { meta = { }; }
                     else if (config.den.schema or { }) ? ${kind} && (kind == "default" || !(ctx ? ${kind})) then
                       (core.resolveEntity kind augmentedCtx)
                       // {
@@ -719,7 +722,7 @@ let
                   };
                 }
               );
-            flake = core.outputs;
+            flake = config.den.lib.migrations.checkEnded core.outputs;
           }
           // lib.optionalAttrs hasFlakeParts {
             systems = lib.mkDefault config.den.systems;
@@ -837,12 +840,6 @@ let
                     })
                   ];
                   default.undefined = { };
-                };
-                den.internal.transitionDefaults = lib.mkOption {
-                  internal = true;
-                  visible = false;
-                  type = lib.types.bool;
-                  default = true;
                 };
               };
               config = {

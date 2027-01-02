@@ -28,26 +28,28 @@ rec {
     if values == [ ] then throw "den: `${builtins.concatStringsSep "." at}` has a reserved key whose every definition is switched off (`mkIf`)"
     else if own at then lib.last values
     else together values;
-  # What is an aspect in a value, without what says nothing an aspect says, as an option does not; null where nothing is. `isContent`: the
-  # names whose content is delivered
-  aspectsOf =
-    { isContent, isStructuralKey }:
+  # the definitions of one place that count, as the module system settles them
+  standing = values: map (d: d.value) (lib.modules.mergeDefinitions [ ] lib.types.raw (map (value: { file = "<den>"; inherit value; }) values)).defsFinal;
+  # A class as a configuration reads it: one definition as it is written, several joined key by key, with the rest (a function, a list, a module
+  # with parts) as `imports`. Which definitions it was made of stands where a module says its file, for who delivers it (`definitionsOf`).
+  classOf =
+    place: given:
     let
-      property = v: builtins.elem (v._type or null) [ "if" "override" "order" "merge" ];
-      within = v: if v._type or null == "merge" then v.contents else if property v then [ v.content ] else builtins.attrValues v;
-      closed = v: !(builtins.isAttrs v) || v ? key || v ? _type && !(property v);
-      # a module's own parts, where it is written as one
-      parts = v: if v ? options then [ "options" "config" "imports" ] else [ ];
-      # by the names alone, where one decides: what is delivered is not looked at
-      speaks = v: lib.isFunction v || v ? key && v ? id_hash || !(closed v) && (!(property v) && builtins.any isContent (builtins.attrNames v) || builtins.any speaks (within (removeAttrs v (parts v))));
-      go = v:
-        if !(speaks v) then null
-        else if closed v || lib.isFunction v then v
-        else if v._type or null == "merge" then v // { contents = builtins.filter (c: c != null) (map go v.contents); }
-        else if property v then v // { content = go v.content; }
-        else builtins.mapAttrs (n: x: if isContent n || isStructuralKey n then x else go x) (lib.filterAttrs (n: x: isContent n || isStructuralKey n || speaks x) (removeAttrs v (parts v)));
+      values = lib.concatMap (v: if made v then v._file.definitions else [ v ]) given;
+      plain = v: builtins.isAttrs v && !(v ? _type || v ? __functor || v ? imports || v ? config || v ? options || v ? _file);
+      join = vs:
+        let here = standing vs; in
+        if builtins.all plain here then lib.zipAttrsWith (_: join) here
+        else if builtins.all builtins.isList here then lib.concatLists here
+        else lib.last here;
+      apart = lib.partition plain values;
     in
-    go;
+    if builtins.length values == 1 then builtins.head values
+    else join ([ { } ] ++ apart.right)
+      // lib.optionalAttrs (apart.wrong != [ ]) { imports = map (v: if builtins.isList v then { imports = v; } else v) apart.wrong; }
+      // { _file = { __toString = _: place; definitions = values; }; };
+  made = v: builtins.isAttrs v && v ? _file.definitions;
+  definitionsOf = v: if made v then lib.concatMap lib.toList v._file.definitions else v;
   type = merge.mkOptionType {
     name = "den-reserved";
     description = "a value kept as it is written";

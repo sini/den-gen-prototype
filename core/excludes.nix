@@ -60,12 +60,13 @@ let
       let v = after.nodeData.${id}; in !(aspects.isGuardLeaf v) && v.excludes or [] != []
     ) after.nodes) (_: true);
   };
-  # the aspects of which a changed copy is listed that kept its name: an exclude takes the copy as well, which has no name in the tree
-  copied = lib.genAttrs (builtins.filter (k: k != null) (map (id: let m = after.nodeData.${id}.meta or { }; in if m.__denCopy or null == null then m.__denEdit or null else null) after.nodes)) (_: true);
-  callsIn = refs: cuts.callsIn refs ++ builtins.filter (c: c != null && copied ? ${c.declared or ""}) (map target refs);
+  who = import ./occurrence.nix { inherit lib gen; };
+  # What an exclude names, as it is looked for where it stands: a changed copy of an aspect and what a call of it gives have no name in the tree,
+  # and a function or a policy may bring one
+  callsIn = refs: builtins.filter (c: c != null) (map who.named refs);
   callsOf = v: if aspects.isGuardLeaf v then [ ] else callsIn (v.excludes or [ ]);
   # what an `excludes` names besides battery calls
-  named = builtins.filter (ref: cuts.callOf ref == null);
+  named = builtins.filter (ref: let o = who.named ref; k = who.declared o; in o == null || k != null && k == keyIn ref);
   # entity -> the calls excluded on it as a whole: by its own aspect, by its declaration, or by its kind
   coveredCalls = builtins.mapAttrs (_: rs: lib.unique (builtins.concatMap (r: r.calls) rs)) (
     builtins.groupBy (r: r.at) (
@@ -84,7 +85,7 @@ let
       )
     )
   );
-  inherit (import ./call-cut.nix { inherit lib; inherit (aspects) aspectKey; }) target unfound;
+  inherit (import ./call-cut.nix { inherit lib gen; }) unfound;
   # the aspect a reference names, by key, or null where it names no declared one: an aspect written in place, whatever its
   # name. Den excludes nothing then; here it is told
   keyOf =
@@ -384,6 +385,8 @@ in
   # whether an aspect, by key, is excluded at a node
   # entity -> the nodes of the aspects excluded at it
   goneFrom = key: builtins.attrNames (goneAt.${key} or { });
+  # aspect key -> the places it must not be below, for each that something excludes
+  conditions = byKey;
   isGone = node: key: goneAt.${lib.removePrefix "provided-" node} or { } ? ${facts.nodeIdOf.${key} or ""};
   tree = gated;
   facts = after;
@@ -397,12 +400,12 @@ in
     at:
     let
       gone = goneAt.${at} or { };
-      calls = coveredCalls.${at} or [ ];
+      calls = who.telling (coveredCalls.${at} or [ ]);
     in
     if gone == { } && calls == [ ] then
       id: after.includesOf.${id} or [ ]
     else
-      id: builtins.filter (a: !(gone ? ${a}) && !(cuts.isCut calls (cuts.callOf (after.nodeData.${a} or null)))) (after.includesOf.${id} or [ ]);
+      id: builtins.filter (a: !(gone ? ${a}) && !(who.takes calls (after.nodeData.${a} or null))) (after.includesOf.${id} or [ ]);
   # a node added here for a part written in place -> that part's own node
   declaredOf =
     let

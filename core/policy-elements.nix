@@ -6,6 +6,8 @@
   # where a policy is declared -> its node in the tree, or null
   policyNode ? _: null,
   isKind,
+  # what a call gave says who it is before anything here writes into it (core/occurrence.nix)
+  settled ? v: v,
 }:
 let
   make = gen.aspects.mkIncludeElement cnf "policy";
@@ -113,7 +115,7 @@ let
     else if v ? meta.handleWith then
       throw "den: meta.handleWith is no longer supported"
     else if v ? includes && builtins.isList v.includes then
-      v // { includes = lib.concatMap (x: map returned (placed false x)) v.includes; }
+      settled v // { includes = lib.concatMap (x: map returned (placed false x)) v.includes; }
     else
       v;
   # Lower only policy sites. Preserve the module system's handling of other properties.
@@ -121,7 +123,7 @@ let
   entryIn =
     loose: v:
     if builtins.isAttrs v && v ? includes && builtins.isList v.includes then
-      v // { includes = lib.concatMap (elementIn loose) v.includes; }
+      settled v // { includes = lib.concatMap (elementIn loose) v.includes; }
     else
       v;
   element = elementIn false;

@@ -48,17 +48,11 @@ in
       )
     );
   mutual-provider =
-    transition: ctx:
-    publish ctx (
-      (if transition then acceptance.mutualProviderDefaultKey else acceptance.mutualProviderKey)
-        ctx.host
-    ) true;
+    ctx: publish ctx (acceptance.mutualProviderKey ctx.host) true;
   user-aspects =
-    transition: users: ctx:
+    users: ctx:
     if !(hostOnly ctx) || !(accepts ctx.host "user-aspects") then
       [ ]
-    else if transition then
-      publish ctx (acceptance.userAspectsDefaultKey ctx.host) true
     else
       publish ctx (acceptance.userAspectsKey ctx.host users) { inherit users; };
   packages =

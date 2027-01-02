@@ -108,40 +108,16 @@ let
       nestedTarget = lib.findFirst (edge: edge.from.node == key && edge.from.class == r.intoClass) null (
         memberRoutes.${target}.${receiver} or [ ]
       );
-      # A nested adapter sees the receiver's final arguments. Its result supplies the imported modules.
-      nested =
-        args:
-        let
-          context = args // (args.config._module.args or { });
-          adapted = if r ? adaptArgs then r.adaptArgs context else context;
-          result =
-            gen.bind.crossEval
-              {
-                specialArgs = adapted;
-                absorb = false;
-              }
-              args.lib
-              {
-                imports = source;
-                config._module.freeformType = args.lib.types.lazyAttrsOf mergeable;
-              };
-        in
-        {
-          config = args.lib.mkIf ((r.guard or (_: true)) args) (
-            lib.setAttrByPath r.path (
-              removeAttrs result.config [
-                "_module"
-                "warnings"
-                "assertions"
-              ]
-            )
-          );
-        };
-      top =
-        if r ? guard then gen.bind.configGate { } r.guard { imports = source; } else { imports = source; } // lib.optionalAttrs (child != null) { key = "den:child:${child.key}:${r.fromClass}"; };
-      module = if forward then (import ./forward-item.nix {inherit lib gen resolve;}) row r collected
+      # What a guard may answer, and what the content is given, is the same whether a forward asks or a route (forward-item.nix). One at a path sees
+      # the receiver's final arguments.
+      adapted = import ./forward-item.nix { inherit lib gen resolve; };
+      top = { imports = source; } // lib.optionalAttrs (child != null) { key = "den:child:${child.key}:${r.fromClass}"; };
+      module =
+        if forward then adapted row r collected
         else if verbatim then verbatimModule
-        else if r.path == [ ] then top else nested;
+        else if r ? guard || r.path != [ ] then
+          adapted row (r // lib.optionalAttrs (r.path != [ ]) { type = mergeable; adaptArgs = a: (r.adaptArgs or lib.id) (a // (a.config._module.args or { })); }) collected
+        else top;
     in
     if child == null && row.kind == "host" && spec.appendToParent or false && (spec.receiver or null) == null then
       { }

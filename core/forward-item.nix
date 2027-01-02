@@ -58,7 +58,7 @@ let
           args.lib
           {
             imports = lib.optional (r ? adapterModule) r.adapterModule ++ [ source ];
-            config._module.freeformType = args.lib.types.lazyAttrsOf args.lib.types.unspecified;
+            config._module.freeformType = args.lib.types.lazyAttrsOf (r.type or args.lib.types.unspecified);
           };
       dest = if dynamic then r.path args else r.path;
       # A guard answers yes or no, or with what is done to the content (`_: _: lib.mkIf condition`). Which of the two is asked
@@ -70,16 +70,23 @@ let
           done = answer content;
           under =
             n: v:
-            if v._type or null == "merge" then
+            if !(builtins.isAttrs v) then
+              throw "den: the guard of `${r.fromClass}` answers with a function that gives a ${builtins.typeOf v}, and not what is done to the content, such as `lib.mkIf condition`"
+            else if v._type or null == "merge" then
               args.lib.mkMerge (map (under n) v.contents)
             else if v ? _type then
               v // { content = under n v.content; }
             else if removeAttrs v (builtins.attrNames content) != { } then
-              throw "den: forward: the guard of `${r.fromClass}` answers with `${builtins.head (builtins.attrNames (removeAttrs v (builtins.attrNames content)))}`, which is not in the content it was given"
+              throw "den: the guard of `${r.fromClass}` answers with `${builtins.head (builtins.attrNames (removeAttrs v (builtins.attrNames content)))}`, which is not in the content it was given"
             else
               v.${n} or (args.lib.mkMerge [ ]);
         in
-        builtins.mapAttrs (n: v: if lib.isFunction answer then under n done else args.lib.mkIf answer v) content;
+        builtins.mapAttrs (
+          n: v:
+          if lib.isFunction answer then under n done
+          else if builtins.isBool answer then args.lib.mkIf answer v
+          else throw "den: the guard of `${r.fromClass}` answers with a ${builtins.typeOf answer}; it says true or false, or gives a function of the content, such as `lib.mkIf condition`"
+        ) content;
     in
     {
       config = gated (

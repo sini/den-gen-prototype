@@ -21,9 +21,9 @@
 #   aspects       den.aspects
 #   default       den.default
 #   classes       den.classes
+#   classesBeside  { <class> = declaration; }: those that the aspects of `den.ful` and its namespaces declare
 #   attributes    den.attributes, `{ description; type; from; }` each (core/attributes.nix)
 #   reservedKeys  den.reservedKeys
-#   transition    whether every host accepts what its users write for it, until Den's removal date (Den #694)
 #   predicates    den.predicates, for `den.users.<name>.hosts`; `quietPredicates` silences the warning for an inline function
 #   bare          an entity has what it says itself and nothing its kind or the configuration gives every entity (`resolve`)
 #   collisionPolicy  den.config.classModuleCollisionPolicy: "error", "den-wins" or "class-wins"
@@ -41,6 +41,7 @@
   aspects ? [ ],
   default ? [ ],
   classes ? [ ],
+  classesBeside ? { },
   attributes ? [ ],
   reservedKeys ? [ ],
   batteries ? [ ],
@@ -52,7 +53,6 @@
   policyAt ? { },
   policyBindsDecl ? { },
   batteryArgs ? { },
-  transition ? true,
   predicates ? { },
   quietPredicates ? false,
   bare ? false,
@@ -61,8 +61,7 @@
   finishedKinds ? null,
 }@configuration:
 let
-  # selected: null, or the scopes policies created: { key; hosts; frames; kinds; systems; }. `key` is the one host this view is built
-  # for, whose own users policies may create too; null where the view is of all of them
+  # selected: null, or the scopes policies created and who stands in them: { hosts; frames; kinds; systems; }
   view = selected:
 let
     M = gen.merge;
@@ -85,7 +84,15 @@ let
         inherit description;
         type = M.types.str;
       };
-    classesOf =
+    # An aspect may declare a class (`den.aspects.<name>.classes.<class>`), and another definition of `den.aspects` may be a part of that tree. So the
+    # tree that is read for the declarations, and that a configuration reads, is made with the classes of `den.classes` alone.
+    statedClasses = classesFrom classes;
+    declaredClasses = builtins.foldl' (all: n: all // statedTree.aspects.${n}.classes or { }) classesBeside
+      (builtins.sort builtins.lessThan (lib.concatMap (a: builtins.filter (n: a.${n} ? classes || a.${n} ? _type) (builtins.attrNames a)) writtenAspects));
+    # the definitions of `den.aspects`, as the module system settles them
+    writtenAspects = standingOf (map (d: d.value) aspects);
+    classesOf = if declaredClasses == { } then statedClasses else classesFrom (classes ++ [ { file = "<den.aspects.*.classes>"; value = declaredClasses; } ]);
+    classesFrom = classes:
       (M.evalModuleTree { } (
         [
           {
@@ -148,7 +155,8 @@ let
         }) classes
       )).config.classes;
     classNames = builtins.attrNames classesOf;
-    parentArgs = builtins.filter (a: a != null) (map (c: c.parentArg) (builtins.attrValues classesOf));
+    parentArgsOf = classes: builtins.filter (a: a != null) (map (c: c.parentArg) (builtins.attrValues classes));
+    parentArgs = parentArgsOf classesOf;
 
     # ---- attributes
     attributesDeclared =
@@ -207,22 +215,18 @@ let
                   if builtins.isString d.value then { description = d.value; } else d.value;
               }) defs
             )).config.attributes.${name};
-        both = builtins.filter (n: classesOf ? ${n}) (builtins.attrNames written);
+        both = builtins.filter (n: statedClasses ? ${n}) (builtins.attrNames written);
       in
       if both != [ ] then
         throw "den: den.classes and den.attributes both define '${builtins.concatStringsSep "', '" both}'; use distinct names."
       else
         builtins.mapAttrs declared written;
     attributeNames = builtins.attrNames attributesDeclared;
-    # The positions an attribute stands at, as this view has them: the entities and, beside them, the scopes a policy opened below one.
+    # The positions an attribute stands at in this graph: the entities and, beside them, the scopes a policy opened below one.
     positionsHere = {
       nodes = nodes // opened;
       keys = keys ++ builtins.attrNames opened;
-      inherit (effects) pipes bindings;
-      # the host a position belongs to; null for a created scope and what stands in it, itself for what has no host
-      hostOver = key:
-        let at = nodeOver key; host = lib.findFirst (k: nodes.${k}.kind == "host") null (ancestorsOf at);
-        in if host != null then host else if builtins.any isCreated (ancestorsOf at) then null else at;
+      inherit (effects) pipes unheard bindings;
       configOf = key: if isOpened key then null else if builds ? ${key} then configOf key else builtOf key;
       configless = key: let at = nodeOver key; in isCreated at && builtOf at == null;
       # what stands in an opened scope is evaluated with the entity it was opened for
@@ -250,37 +254,9 @@ let
       spawnItems = key: itemsIn "parent-view:${key}" key;
       peerGroup = k: if regional k then selected.hosts.${k}.parent else null;
     };
-    # One graph for the whole fleet. A host that a policy placed or gave users is known in full by its own view alone, so each
-    # position is taken from the view it belongs to, and every view reads the one graph.
-    fleetPositions =
-      let
-        holders =
-          # what no policy placed; where that is nothing, nobody asks here what was opened below it
-          (
-            let
-              free = builtins.filter (k: let h = positionsHere.hostOver k; in h != null && !(standing ? ${h}));
-              here = free keys;
-            in
-            lib.genAttrs (here ++ lib.optionals (here != [ ]) (free (builtins.attrNames opened))) (_: positionsHere)
-          )
-          // lib.optionalAttrs (createdFrames != [ ] || standing != ownViews) (
-            lib.genAttrs (builtins.filter (k: let h = shared.positionsHere.hostOver k; in h == null || standing ? ${h} && !(ownViews ? ${h})) shared.positionsHere.keys) (_: shared.positionsHere)
-          )
-          // lib.concatMapAttrs (h: _:
-            let own = views.${h}.positionsHere; in lib.genAttrs (builtins.filter (k: own.hostOver k == h) own.keys) (_: own)
-          ) ownViews;
-        by = name: key: holders.${key}.${name} key;
-      in
-      {
-        nodes = builtins.mapAttrs (k: own: own.nodes.${k}) holders;
-        keys = builtins.attrNames holders;
-        pipes = builtins.mapAttrs (k: own: own.pipes.${k} or [ ]) holders;
-        bindings = builtins.mapAttrs (k: own: own.bindings.${k} or { }) holders;
-      }
-      // lib.genAttrs [ "configOf" "configless" "producerArgs" "contextOf" "itemsAt" "unnamed" "scopeName" "opened" "spawned" "spawnItems" "peerGroup" ] by;
     attributeValues =
       if scoped then selected.attributeValues else
-      let graph = if standing == { } && createdFrames == [ ] then positionsHere else fleetPositions; in
+      let graph = whole.positionsHere; in
       import ./attributes.nix {
         inherit lib gen entityKinds;
         attributes = attributesDeclared;
@@ -305,7 +281,7 @@ let
     openedAt = builtins.groupBy (s: s.row) effects.scopes;
     # What a policy includes where the same declaration stands by itself is there once.
     brought = key:
-      let given = effects.emitted.${key} or [ ]; in
+      let given = effects.emittedAt key; in
       if given == [ ] then [ ] else
       let stands = if isOpened key then { } else lib.genAttrs (map (item: item.oid) (itemsAt key)) (_: true); in
       builtins.filter (x: !(stands ? ${x.oid})) (gen.graph.expandPreorder { } { roots = given; key = x: x.oid; edges = _: [ ]; }).nodes;
@@ -347,7 +323,7 @@ let
             vertex = if builtins.isString id then row.vertices.${id} or null else null;
           in
           vertex == null || builtins.all (k: !(kinds ? ${k} && own ? ${k}) || own.${k} == vertex.formals.${k}) (builtins.attrNames vertex.formals);
-        row = if landing == null then relation else rowOf node;
+        row = rowOf node;
         order = gen.graph.expandPreorder { } {
           inherit (g) roots;
           key = x: x;
@@ -436,8 +412,6 @@ let
     # for a name nobody declares asks for its scope as a whole, and is given that name when it is applied in one (asked.nix).
     wholeScope = import ./asked.nix { inherit lib; };
     coordinates = lib.unique (scopeKinds ++ [ "system" wholeScope.scope "denLate" ]);
-    nativeNames = lib.genAttrs (entityKinds ++ [ "system" "class" "tags" wholeScope.scope "denLate" ]) (_: true) // cnf0.moduleArgs;
-    needsScope = wholeScope.wrap { known = nativeNames; classes = classNames; };
 
     builtIn = v: v.__isPolicy or false && ((import ./policy-origin.nix).isChannel v || builtins.elem v.name builtinPolicies);
     aspectsOnly = refs: builtins.filter (r: !(builtIn r)) refs;
@@ -449,7 +423,6 @@ let
         builtins.elem name (cutsAt nodes.${n}.kind ++ excludedPolicies (nodes.${n}.record.excludes or [ ]))
       ) (ancestorsOf key));
     scoped = selected != null;
-    focused = scoped && selected.key != null;
     isCreated = key: nodes.${key}.created or false;
     # a scope a policy created of a kind that has no registry, as a node: known by its place, for one record may stand in two
     scopeKey = f: "scope/${f.key}";
@@ -521,12 +494,24 @@ let
       if askedTogether == { } || !(reach ? ${key}) || found == [ ] then null
       else "den: ${label key} reaches an aspect that asks for `${builtins.concatStringsSep "` and `" f.pair}` (${excluded.aspectOf f.id}), neither the other's parent: every pair of them is not supported yet; ask for one and read the other from its parent";
     # What the policies that place an entity at `f` say of it beside the registry (core/handed.nix), and what is included for it there.
-    saidAt = f: n:
+    changedAt = f: n:
       let
         inherit (registry) hosts homes;
         known = { host = hosts.${n.system}.${n.name} or { }; home = homes.${n.system}.${n.name} or { }; user = hosts.${n.system}.${f.context.host.name or ""}.users.${n.name} or { }; }.${n.kind};
-        record = n.record // import ./handed.nix { inherit lib; } known f.label (f.handed or [ ]);
-      in record // lib.optionalAttrs (f.includes != [ ]) { includes = record.includes or [ ] ++ f.includes; };
+      in import ./handed.nix { inherit lib; } known f.label (f.handed or [ ]);
+    saidAt = f: n: let record = n.record // changedAt f n; in record // lib.optionalAttrs (f.includes != [ ]) { includes = record.includes or [ ] ++ f.includes; };
+    # An entity where a policy placed it, in the graph that finds the places: its record as the policy handed it over, and, where that lists otherwise
+    # than the registry's, what it lists. That is no aspect of this tree, which is read before any place is found: the place holds it.
+    asPlaced = builtins.mapAttrs (key: n: let f = walkedStanding.${key} or null; changed = changedAt f n; in if f == null || f ? inline then n else n // rec {
+      record = saidAt f n;
+      # what a function that is applied to it reads otherwise than the registry has it
+      told = changed // lib.optionalAttrs (changed ? settings) { settings = settingsAt n changed; };
+      lists = lib.optional (f.includes != [ ] || changed ? includes || changed ? aspect) { includes = lib.optional (record.aspect or null != null) record.aspect ++ record.includes or [ ]; };
+      cuts = lib.optionals (changed ? excludes) (aspectsOnly (lib.flatten changed.excludes));
+    }) (if scoped || !walked then { } else lib.filterAttrs (_: isPlaced) nodes);
+    # `denAsSaid`: the value is what a scope below was given, or what is asked before any place is found, and nothing is said to it
+    told = value: if value ? denAsSaid then value else value // asPlaced.${value.denKey}.told or { }
+      // lib.optionalAttrs (value.host or null ? denKey) { host = told value.host; };
     # in a view a host or a home stands below the scopes it was created in
     stands = n:
       if builtins.elem n.kind [ "host" "home" ] && regional n.key then
@@ -561,14 +546,14 @@ let
       };
     granted = if !scoped then [] else lib.concatMap (k:
       map (grant k) (builtins.filter (f: f.kind == "user") selected.hosts.${k}.children)
-    ) (if focused then [selected.key] else builtins.attrNames (lib.filterAttrs (_: f: f ? initial) selected.hosts));
+    ) (builtins.attrNames selected.hosts);
     supported = lib.genAttrs (map (n: n.key) granted) (_: true);
     # the entity a view answers for, with all it contains; null where the view is of all
     landing = if scoped then selected.landing or null else null;
     visible = n: landing == null || n.key == landing || n.parent != null && visible declaredNodes.${n.parent};
     positions = withListed (if !scoped then entities.nodes else
       scopeNodes ++ map stands (
-        lib.optional (focused && selected.hosts.${selected.key} ? inline) selected.hosts.${selected.key}.inline ++ granted ++ builtins.filter (n: visible n && !(supported ? ${n.key})) entities.nodes
+        lib.concatMap (f: lib.optional (f ? inline) f.inline) (builtins.attrValues selected.hosts) ++ granted ++ builtins.filter (n: visible n && !(supported ? ${n.key})) entities.nodes
       ));
     present = n: n.kind != "user" || n ? frame || enabled n.parent "host-to-users"
       || (builtins.elem "homeManager" (n.record.classes or []) && enabled n.parent "host-to-hm-users");
@@ -612,12 +597,13 @@ let
         self = (if f == "pkgs" || builtins.isAttrs v then v else { __functor = _: v; }) // { __denOrigin = x: if written x == written self then key else null; };
       in self) (builtins.intersectAttrs { instantiate = null; pkgs = null; } record);
     ancestorsOf = key: if key == null then [ ] else [ key ] ++ ancestorsOf allNodes.${key}.parent;
-    sourceId = key: nodes.${key}.position or (gen.identity.hashIdentity "den-entity" [ "coordinate" ] (_: key));
+    sourceIds = builtins.mapAttrs (key: n: n.position or (declaredId key)) nodes;
+    sourceId = key: sourceIds.${key} or (declaredId key);
 
     # ---- aspects
     catalog = import ./batteries.nix {
       inherit lib gen;
-      inherit (fleet) aspects;
+      inherit (statedTree) aspects;
       read = readBack;
       classes = classesOf;
       attributes = attributesDeclared;
@@ -629,7 +615,7 @@ let
     # what a place holds that no aspect lists: what it was given itself, and what policies bring that stand above it (core/decide.nix)
     placeNode = part: "den:place:${part}";
     anchor = class: "den:anchor:${class}";
-    denAspects = {
+    denAspects = words: let prepared = preparedAt words 0; in {
       "den:default" = { };
     }
     // lib.mapAttrs' (kind: policies: lib.nameValuePair "den:root:${kind}" (prepared { value.includes = policies; }).value) rootPolicies
@@ -637,31 +623,32 @@ let
     # each declared policy, as an aspect: what it brings stands where it is listed, and an exclude names it
     // lib.optionalAttrs (!bare) (lib.mapAttrs' (n: p: lib.nameValuePair "den:policy:${n}" (elements.standing (builtins.head (elements.element p)))) policyValues
       // lib.genAttrs' [ "here" "above" "aside" ] (part: lib.nameValuePair (placeNode part) (elements.standing { payload.${part} = true; })))
-    # Den's transition defaults (#694), on every host as if it included both batteries
-    // {
-      "den:transition".includes = [
-        "den:batteries:user-aspects"
-        "den:batteries:mutual-provider"
-      ];
-    }
     // lib.genAttrs' entityKinds (
       k: lib.nameValuePair (kindAspect k) (prepared {
         value.includes = builtins.filter (v: !((import ./policy-origin.nix).isGroup v)) kinds.${k}.includes;
       }).value
     )
     # an entity is realized also when nothing gives it content of its class
-    // lib.genAttrs' classNames (c: lib.nameValuePair (anchor c) { ${c}.imports = [ ]; });
+    // lib.genAttrs' (builtins.attrNames words.classes) (c: lib.nameValuePair (anchor c) { ${c}.imports = [ ]; });
     conditional = import ./conditional.nix { inherit lib; };
-    callable = import ./callable.nix { inherit lib; };
+    who = import ./occurrence.nix { inherit lib gen; };
+    callable = import ./callable.nix { inherit lib who; isContent = n: statedClasses ? ${n} || attributesDeclared ? ${n}; };
     reservation = import ./reserved-keys.nix { inherit lib; inherit (gen) merge; };
     # `den.reservedKeys`. What an aspect is made of cannot be reserved, as in Den. In a function's result nobody can read one, and it goes
     reservedNames = builtins.attrNames reserved;
-    # Without a reservation `settings` is a name as any other. What is written there and holds no aspect, or declares options, is data, which
-    # Gen takes at a declared key alone: it stands for whoever reads it, outside the tree
-    free = !(reserved ? settings || classesOf ? settings || attributesDeclared ? settings);
-    aspectsOf = reservation.aspectsOf { isContent = n: classesOf ? ${n} || attributesDeclared ? ${n} || n == "includes" || n == "provides" || n == "_"; inherit isStructuralKey; };
-    # one that is also a class or an attribute stays what it is, and the tree holds nothing under it
-    withheld = builtins.filter (n: classesOf ? ${n} || attributesDeclared ? ${n}) reservedNames;
+    # how a tree is read where `classes` are the classes there are
+    vocabulary = classes: rec {
+      inherit classes;
+      # Without a reservation what is written under `settings` stands for whoever reads it, outside the tree (`aside` in readBack): an aspect or data
+      free = !(reserved ? settings || classes ? settings || attributesDeclared ? settings);
+      # one that is also a class or an attribute stays what it is, and the tree holds nothing under it
+      withheld = builtins.filter (n: classes ? ${n} || attributesDeclared ? ${n}) reservedNames;
+      native = lib.genAttrs (entityKinds ++ [ "system" "class" "tags" wholeScope.scope "denLate" ]) (_: true) // cnf.moduleArgs;
+      needsScope = wholeScope.wrap { known = native; classes = builtins.attrNames classes; };
+      cnf = cnfOf classes withheld;
+    };
+    statedWords = vocabulary statedClasses;
+    words = if declaredClasses == { } then statedWords else vocabulary classesOf;
     reserved = removeAttrs (lib.genAttrs reservedKeys (_: reservation.facet)) (builtins.attrNames structure);
     # the keys an aspect is made of, whoever declares them: Gen, its module engine, its loader, and the core
     structure = ownFacets // lib.genAttrs (gen.aspects.structuralKeys ++ M.engineOptionNames.submodule ++ M.engineOptionNames.freeformSubmodule ++ [ "provides" "_" "lambdas" toHost ]) (_: null);
@@ -671,6 +658,7 @@ let
     isKind = n: kinds ? ${n} || builtins.elem n scopeKinds || n == "system" || n == "self";
     elements = import ./policy-elements.nix {
       inherit isKind;
+      inherit (who) settled;
       policyNode = payload: let n = payload.name; in
         if bare || payload.origin or null == null || !(policyValues ? ${n}) || (import ./policy-origin.nix).path policyValues.${n} != payload.origin then null else policyNode n;
       inherit gen lib;
@@ -700,6 +688,14 @@ let
         option = M.mkOption {
           type = M.types.nullOr (lib.types.enum [ "strict" "per-policy" "lenient" ]);
           default = null;
+        };
+      };
+      # the classes it declares for itself
+      classes = {
+        category = "facet";
+        option = M.mkOption {
+          type = M.types.attrsOf M.types.raw;
+          default = { };
         };
       };
       policies = {
@@ -735,13 +731,14 @@ let
         };
       };
     };
-    cnf0 = {
+    cnf0 = words.cnf;
+    cnfOf = classes: withheld: {
       elementSemantics.policy = { };
       nodeKinds = coordinates;
       keySemantics =
-        lib.genAttrs classNames (_: {
+        builtins.mapAttrs (_: _: {
           category = "class";
-        })
+        }) classes
         // lib.genAttrs attributeNames (_: {
           category = "channel";
           option = M.mkOption attributeValues.carrier;
@@ -756,7 +753,7 @@ let
           "options"
           "pkgs"
         ]
-        ++ parentArgs
+        ++ parentArgsOf classes
         ++ moduleArgs
         ++ lib.concatLists (builtins.attrValues policyBindsDecl)
         ++ attributeNames
@@ -766,7 +763,7 @@ let
     # What an exclude names that is a node of the tree, by key: an aspect and what is nested in it, or a declared policy. Nothing for what a
     # reading looks for itself, a battery call or an aspect of another flake, and for what has no name (core/decide.nix).
     cutsIn = ref:
-      let key = if !(builtins.isAttrs ref) || ref ? key && ref ? id_hash && !(ref ? meta.__denEdit) && !(ofTree ref) then null else if ref.__isPolicy or false then elements.nodeOf ref else (callCut.target ref).declared or null; in
+      let key = if !(builtins.isAttrs ref) || ref ? key && ref ? id_hash && !(ref ? meta.denOf) && !(ofTree ref) then null else if ref.__isPolicy or false then elements.nodeOf ref else who.declared (who.named ref); in
       if key == null || !(declaredFacts.nodeIdOf ? ${key}) then [ ] else [ key ] ++ nestedIn.${key} or [ ];
     # Whether nothing that is in `v` can be a policy or an exclude: content, and aspects of the tree that lead to no function and no policy.
     # What is in them is not looked at.
@@ -780,15 +777,16 @@ let
         plain = builtins.mapAttrs (id: v: !(gen.aspects.isGuardLeaf v) && v.excludes or [ ] == [ ] && static sites.${id}) declaredFacts.nodeData;
         follow = gen.graph.reachableFrom { edges = id: if plain.${id} then targets sites.${id} else [ ]; };
       in builtins.mapAttrs (id: _: builtins.all (id: plain.${id}) ([ id ] ++ follow id)) declaredFacts.nodeData;
-    # Whether an exclude takes only such aspects, so that who stands does not hang on it.
-    isInert = ref: let keys = cutsIn ref; in !(ref.__isPolicy or false) && keys != [ ] && builtins.all (k: closedNodes.${declaredFacts.nodeIdOf.${k}}) keys;
+    # Whether an exclude takes only such aspects, so that who stands does not hang on it. What is written under `settings` is not in the tree, and
+    # not opened for this.
+    isInert = ref: let keys = cutsIn ref; in !(ref.__isPolicy or false) && keys != [ ] && builtins.all (k: closedNodes.${declaredFacts.nodeIdOf.${k}}
+      && !(statedWords.free && builtins.any (a: builtins.isAttrs a && a ? settings) (writtenAt (lib.splitString "/" k)))) keys;
     # aspect key -> the keys of all that is nested in it
     nestedIn = builtins.mapAttrs (_: map (x: x.key)) (builtins.groupBy (x: x.above) (lib.concatMap (key:
       let path = lib.splitString "/" key; in map (n: { inherit key; above = builtins.concatStringsSep "/" (lib.take n path); }) (lib.range 1 (builtins.length path - 1))
     ) (builtins.filter (lib.hasInfix "/") (builtins.attrNames declaredFacts.nodeIdOf))));
-    callCut = import ./call-cut.nix { inherit lib; inherit (gen.aspects) aspectKey; };
-    load = gen.rules.defunctionalize {
-      cnf = cnf0;
+    loadWith = cnf: gen.rules.defunctionalize {
+      inherit cnf;
       declared = coordinates;
       key = "den";
       lambdasPath = [ "lambdas" ];
@@ -803,12 +801,13 @@ let
         }) h.record.users;
       policyClass = prepareClass;
       readingAt = if attributeNames == [ ] then null else readingAt;
-      inherit placedKey scopeName;
-      memberAt = key: membership.received key;
+      inherit placedKey callsMeet scopeName;
+      memberAt = key: whole.graph.hasAspect key;
       positiveAt = earlyMembership.positive;
       survivesAt = cutMembership.positive;
       inherit (excluded) callsAt goneFrom;
-      listedAt = key: readingOf projection.contentGraph.${key} (rowOf key).instantiates (rowOf key).vertices;
+      # null where the place has more names than what is built of it
+      listedAt = key: if byItself key then null else readingOf projection.contentGraph.${key} (rowOf key).instantiates (rowOf key).vertices;
       describe = g: item:
         let
           id = item.eid.id or item.eid; of = g.instantiates.${toString id} or null; e = item.entry;
@@ -819,7 +818,8 @@ let
           unnamed = authored.isUnnamed (if origin ? key then facts.nodeIdOf.${origin.key} or null else null) (if origin ? path then { name = origin.path; } else e);
         };
       inherit same;
-      acceptsOffer = k: nodes.${k}.kind == "user" && acceptsProvides (hostOf k) nodes.${k}.name;
+      acceptedAt = k: acceptedStill.${k} or [ ];
+      acceptsOffer = still: k: nodes.${k}.kind == "user" && acceptsProvidesIn (if still then acceptedStill else accepted) (hostOf k) nodes.${k}.name;
       inherit admissionAt;
       checkOrigin = origin:
         let
@@ -834,7 +834,7 @@ let
           throw "den: ${builtins.concatStringsSep " and " locations} share a function site and a name. Give one of them another name."
         else origin;
       attributes = attributesDeclared;
-      nodes = lib.getAttrs (builtins.filter (k: !(nodes.${k}.listed or false)) (if !focused then keys else builtins.filter (k: isCreated k || builtins.elem selected.key (ancestorsOf k)) keys)) nodes;
+      nodes = lib.genAttrs (builtins.filter (k: !(nodes.${k}.listed or false)) keys) (k: asPlaced.${k} or nodes.${k});
       # a policy registered at the flake or a system alone is no host's: at a user it gives what the user itself would
       rootOnly = lib.subtractLists (map (p: p.name) (builtins.filter (p: p.__isPolicy or false) (lib.flatten (kinds.host.includes or [ ])))) (map (p: p.name) (lib.concatLists (builtins.attrValues rootPolicies)));
       policyCuts = key: if !scoped then [ ] else builtins.filter (p: p.__isPolicy or false) (
@@ -842,6 +842,7 @@ let
       );
       nothingAbove = !scoped && systemsAbove == { } && !(walked && walkedStanding != { });
       systemOver = system: if system == null then null else systemsAbove.${system} or null;
+      placeBefore = key: if sameTree then selected.settledPlace key else null;
       currentScope = k: if scoped then selected.hosts.${k} or (nodes.${k}.frame or null)
         else if walked then walkedStanding.${k} or null else null;
       inherit
@@ -872,6 +873,8 @@ let
         in if !(gives ? ${source}) then own else
           map annotate (own ++ builtins.filter (item: !(local ? ${item.oid})) given);
       inherit askAt;
+      # whether the host still takes, of what a user gives him, the item with this id
+      stillGiven = key: let source = "provided-${key}"; there = lib.genAttrs (map (i: i.oid) (itemsOf projected source key)) (_: true); in oid: there ? ${oid};
       # Keep discovery lazy. Only a module or binding that reaches a receiver checks its source.
       checkSource = key: receiver:
         let reason = excluded.refusalAt rowOf key projection.contentGraph.${key}.items;
@@ -888,6 +891,11 @@ let
       aspectIds = ref:
         map (k: facts.nodeIdOf.${k}) (cutsIn ref);
       isNode = f: isScope f || f.kind == "host";
+      # A host that a policy placed is one place, and it is asked there as the entity: of its whole list, with the names given above it. A home gives
+      # no users, and what it opens is the walk's to find.
+      placeOf = f:
+        let key = if scoped || f.above == [ ] || f.kind != "host" then null else bySource.${f.context.host.id_hash or ""} or null; in
+        if key != null && walkedStanding.${key}.key or null == f.key then effects.startAt key else null;
       inherit (effectRows) doorAt;
       inherit same;
       # a policy is heard when what it waits for is there, and each of them may move the readings a few times; the rest is for those without a name
@@ -897,7 +905,7 @@ let
       systemPolicies = systemPolicies ++ stockRoutes;
       inherit askAt;
     };
-    rootEntities = builtins.filter (n: n.parent == null && defaultOutput n.key) entities.nodes;
+    rootEntities = builtins.filter (n: n.parent == null && nodes ? ${n.key} && defaultOutput n.key) entities.nodes;
     # what policies want to know of the aspects while they are decided: one relation for the fleet at each step (core/late.nix)
     askAt = import ./late.nix {
       inherit lib;
@@ -918,10 +926,10 @@ let
           givenTo = { q, ... }@p: builtins.mapAttrs (n: _: if (supplied.suppliers.${q.sources.${n}} or { }) ? ${n} then q.sources.${n} else "${placeOf p}") (builtins.intersectAttrs (lib.genAttrs (lib.remove "denLate" coordinates) (_: null)) q.context);
           # A scope is read with its own values: what one asks of its host is answered early, or refused. Which entity it is stays said: an exclude
           # written on one holds for what is opened below it (core/excludes.nix).
-          valueAt = p: n: id: let own = supplied.suppliers.${id}.${n} or null; v = p.q.context.${n}; in if own ? denKey then v // { inherit (own) denKey; } else v;
-          scopeAt = p: if ofFleet p then scopeOf (keyOf p) else { sources.denLate = placeOf p; lookup = givenTo p; };
+          valueAt = p: n: id: let own = supplied.suppliers.${id}.${n} or null; v = p.q.context.${n}; in if own ? denKey then v // { inherit (own) denKey; denAsSaid = true; } // settledAs own.denKey else v;
+          scopeAt = p: if ofFleet p then (let s = scopeOf (keyOf p); in if byItself (keyOf p) then s // { lookup = placedIn (keyOf p) // s.lookup or { }; } else s) else { sources.denLate = placeOf p; lookup = givenTo p; };
           relate = containment: places: related {
-            suppliers = supplied.suppliers // lib.concatMapAttrs (_: p: lib.zipAttrsWith (_: lib.mergeAttrsList) ([ { ${placeOf p}.denLate = p.q.late; } ]
+            suppliers = supplied.suppliers // lib.optionalAttrs (builtins.any ofFleet (builtins.attrValues places)) suppliedScopes // lib.concatMapAttrs (_: p: lib.zipAttrsWith (_: lib.mergeAttrsList) ([ { ${placeOf p}.denLate = p.q.late; } ]
               ++ lib.optionals (!(ofFleet p)) (lib.mapAttrsToList (n: id: { ${id}.${n} = valueAt p n id; }) (givenTo p)))) places;
             inherit containment;
             cuts = builtins.mapAttrs (_: p: p.q.cuts) places;
@@ -1018,8 +1026,9 @@ let
           in if builtins.length entries == 1 then first
           else throw "den: two scopes deliver ${first.name}: host `${first.name}` has multiple realization requests from ${sources}";
       in builtins.mapAttrs unique (builtins.groupBy (e: e.name) candidates);
-    # Explicit user grants and hosts reached from a parent use the same position table.
-    hostPositions = (if scoped then {} else effects.userFrames) // walkedHosts;
+    # Explicit user grants and hosts reached from a parent use the same position table. A host that the walk reached is asked there, and not
+    # a second time by itself, where nothing stands above it.
+    hostPositions = (if scoped then { } else lib.filterAttrs (_: f: f != null) (lib.genAttrs (builtins.filter (k: nodes.${k}.kind == "host" && !(walkedHosts ? ${k})) keys) effects.frameAt)) // walkedHosts;
     # the same of one host, which is known without the others
     positionOf = key: walkedHosts.${key} or (if scoped then null else effects.frameAt key);
     inlineSpecs = lib.concatMap (f: lib.optional (f ? inline) {
@@ -1029,44 +1038,90 @@ let
     }) (builtins.attrValues walkedHosts);
     # where a host stands in a view: the scope that has it built, else the one it was only created in, where that is one
     walkedStanding = lib.mapAttrs (_: builtins.head) (lib.filterAttrs (k: fs: !(walkedHosts ? ${k}) && builtins.length fs == 1) unplaced) // walkedHosts;
-    standing = walkedStanding // hostPositions;
-    viewOf = key: view { inherit key kinds attributeValues rooted builtOf; systems = systemsAbove; hosts = standing; frames = createdFrames; };
-    # Only an inline host or a host which adds users needs a different set of graph nodes.
-    shared = viewOf null;
-    ownViews = lib.filterAttrs (_: f: f ? inline || !(f ? initial) && builtins.any (child: child.kind == "user") f.children) standing;
-    views = builtins.mapAttrs (key: _: if ownViews ? ${key} then viewOf key else shared) standing;
-    # the graph with every created scope in it; without one it is this graph
-    whole = if scoped || createdFrames == [ ] then null else shared;
+    # One whose users cannot be told is given none, and refuses in its own build: no other host waits for it but one that reads it (`broken`).
+    standing = builtins.mapAttrs (_: f: let told = builtins.deepSeq (map (c: c.key) f.children) null; in if (builtins.tryEval told).success then f else f // { children = [ ]; broken = told; }) (walkedStanding // hostPositions);
+    # The graph with all that the policies created and who stands there. Where they created nothing it is this graph.
+    whole = if scoped || standing == { } && createdFrames == [ ] then { inherit positionsHere modulesAt configurationOf contentBy builtFor sheetsOf askedFrom; graph = { inherit hasAspect suppliedOf; }; }
+      else view { inherit kinds attributeValues rooted builtOf declaredTree statedTree; systems = systemsAbove; hosts = standing; frames = createdFrames; inherit settledPlace listBefore excluded; };
+    # Whether what was read in the graph before this one may be taken over: only where both read one tree. An exclude that a policy hands over is known to
+    # this graph alone, and puts an aspect behind a condition for everybody who holds it (core/excludes.nix), so a place read before it lacks that aspect.
+    sameTree = scoped && landing == null && excluded.conditions == selected.excluded.conditions;
+    # An entity's place, for a graph that has it with the users it was given: there it is not read again. `listed`: what its list held, where a
+    # function of the list waits for a user. Null where what a policy brings may ask for one it gave, or one could not say what it gives.
+    settledPlace = key: let
+        place = if asPlaced.${key}.lists or [ ] != [ ] then null else effects.answeredAt key;
+        row = rowOf key;
+        asksWhom = builtins.any (v: builtins.any (n: kinds.${n}.parent or null != null) (builtins.attrNames (v.formals or { }))) (builtins.attrValues row.vertices)
+          || row.declined.reaches != [ ] || builtins.any (xs: xs != [ ]) (builtins.attrValues row.declined.nestedAt);
+        isPlain = d: !(d.payload ? refusal) && isClosed (d.payload.includes or [ ]);
+        given = effects.givesUser place;
+        # a declared user whose record the policy that gives him changed: who was applied to him there read the registry's
+        changed = builtins.any (f: let n = declaredNodes.${entities.keyOf { kind = "user"; inherit (nodes.${key}) system; path = [ nodes.${key}.name f.name ]; }} or null; in n != null && changedAt f n != { })
+          (builtins.filter (f: f.kind == "user") place.children);
+        # one that cannot be read is opened in its own build, and refuses there
+        readable = if place != null && (builtins.tryEval (given && asksWhom && changed)).success then place else null;
+      in if readable == null || given && asksWhom && changed || given && !(builtins.all isPlain (builtins.filter (d: d ? payload) place.fired)) then null
+        else { inherit place; listed = if given && asksWhom then lib.genAttrs (effectRows.listedIn key) (_: null) else null; };
     effects = effectRows.result;
     policy = (import ./effects.nix).policy // {
       inherit (elements) mkPolicy when;
     };
     # what a configuration reads as `den.aspects`
-    # the definitions of one place that count, as the module system settles them, and of several what each has by a name
-    standingOf = vs: map (d: d.value) (lib.modules.mergeDefinitions [ ] lib.types.raw (map (value: { inherit file value; }) vs)).defsFinal;
+    standingOf = reservation.standing;
+    # what several definitions have by a name
     below =
       n: here: lib.concatMap (a: lib.optionals (builtins.isAttrs a && !(a ? _type)) (lib.optional (n == "provides" && a ? _ && !(a ? key || a ? meta.denChain)) a._ ++ lib.optional (a ? ${n}) a.${n})) here;
+    writtenAt = lib.foldl' (here: n: standingOf (below n here)) writtenAspects;
     # the function an aspect was written as, for a copy that stands by itself; where several definitions make it, the aspect
-    functionOf = v: let here = lib.foldl' (here: n: standingOf (below n here)) (standingOf (map (d: d.value) aspects)) v.meta.loc; in
+    functionOf = v: let here = writtenAt v.meta.loc; in
       if builtins.length here == 1 && lib.isFunction (builtins.head here) then builtins.head here else gen.aspects.aspectKey v;
     readBack =
       let
         isFactory = v: builtins.isFunction v && builtins.functionArgs v == { };
         isAspect = v: builtins.isAttrs v && (gen.aspects.isGuardLeaf v || v ? key && v ? id_hash);
         writes = here: n: builtins.any (a: builtins.isAttrs a && a ? ${n}) here;
+        # what the tree hands out tells no place
+        unplaced = builtins.mapAttrs (_: x: x);
         # the reserved keys somebody wrote, and `settings` that is data, with what is written there. What a module function gives is in the
         # aspect alone
-        kept = place: here: v:
+        kept = inside: place: here: v:
           let plain = here != [ ] && builtins.all builtins.isAttrs here || gen.aspects.isGuardLeaf v; in
-          lib.genAttrs (builtins.filter (n: writes here n || !plain && v.${n} or null != null) reservedNames
-            ++ lib.optional (free && !(v ? settings) && writes here "settings") "settings"
+          unplaced (lib.genAttrs (builtins.filter (n: writes here n || !plain && v.${n} or null != null) reservedNames
+            ++ lib.optional (statedWords.free && !(v ? settings) && writes here "settings") "settings"
             # below such a `settings`, what the tree does not hold, and what it holds as the content of a class, which may be an option's name
-            ++ lib.optionals (free && builtins.elem "settings" (lib.drop 1 place)) (builtins.filter (n: !(v ? ${n} && !(classesOf ? ${n}) || isStructuralKey n)) (lib.unique (lib.concatMap builtins.attrNames (builtins.filter builtins.isAttrs here)))))
-            (n: if plain then (if reserved ? ${n} then reservation.settled place else reservation.together) (standingOf (below n here)) else v.${n});
+            ++ lib.optionals (statedWords.free && builtins.elem "settings" (lib.drop 1 place)) (builtins.filter (n: !(v ? ${n} && !(statedClasses ? ${n}) || isStructuralKey n)) (lib.unique (lib.concatMap builtins.attrNames (builtins.filter builtins.isAttrs here)))))
+            (n: if n == "settings" && statedWords.free then aside inside (place ++ [ n ]) (standingOf (below n here))
+              else if plain then (if reserved ? ${n} then reservation.settled place else reservation.together) (standingOf (below n here)) else v.${n}));
+        asideOf = inside: place: here: v: lib.optionalAttrs (statedWords.free && !(v ? settings) && writes here "settings") { settings = aside inside (place ++ [ "settings" ]) (standingOf (below "settings" here)); };
+        # What stands under `settings` is no part of the tree, since what nobody reads there is not to be opened. Where somebody reads it, the names
+        # tell an aspect from data, and an aspect says by itself what it is declared as (core/occurrence.nix); data reads back as it is written.
+        says = n: statedClasses ? ${n} || attributesDeclared ? ${n} || n == "includes" || n == "provides" || n == "_";
+        aside = inside: place: here:
+          let
+            names = lib.unique (lib.concatMap builtins.attrNames (builtins.filter builtins.isAttrs here));
+            parts = lib.optionals (builtins.elem "options" names) [ "options" "config" "imports" ];
+            at = "den.aspects.${builtins.concatStringsSep "." place}"; meta = reservation.together ([ { } ] ++ below "meta" here);
+            named = let n = own.name or (toString (lib.last place)); in if builtins.isString n then n else throw "den: the `name` of `${at}` is ${if builtins.isAttrs n then "a set" else "a ${builtins.typeOf n}"}, and a name is a string";
+            called = { name = named; meta = meta // { aspect-chain = if meta ? aspect-chain then throw "den: `${at}` defines `meta.aspect-chain`, which renders the declared path and is read by nobody; remove the definition" else inside; denOf = { of = "aspects:${gen.aspects.pathKey place}"; aside = true; }; }; };
+            own = lib.genAttrs (lib.subtractLists [ "_" ] names) (n: let given = standingOf (below n here); in
+              if builtins.elem n parts || given == [ ] then reservation.together ([ { } ] ++ given)
+              else if statedClasses ? ${n} then reservation.classOf "${at}.${n}" given
+              else if n != "provides" && (says n || isStructuralKey n || reserved ? ${n}) then reservation.together given
+              else aside (if n == "provides" then inside else inside ++ [ named ]) (place ++ [ n ]) given);
+          in
+          if here == [ ] then { }
+          else if builtins.length here == 1 && isFactory (builtins.head here) then callable.factory "aspects:${gen.aspects.pathKey place}" (builtins.head here)
+          else if builtins.any (v: lib.isFunction v && !(v ? key || v ? _type)) here then
+            # as in Den, a set beside a function is one more part of it
+            let split = lib.partition lib.isFunction here; said = if split.wrong == [ ] then { } else aside inside place split.wrong; in
+            unplaced (callable.call "aspects:${gen.aspects.pathKey place}" false split.right { } (called // said // { inherit (called) meta; includes = split.right ++ said.includes or [ ]; }))
+          else if !(builtins.all (v: builtins.isAttrs v && !(v ? _type || v ? key || v ? __functor || v ? outPath)) here) then reservation.together here
+          else if !(builtins.any says (lib.subtractLists parts names)) then own
+          else unplaced (own.provides or { } // called // own // { inherit (called) name meta; } // lib.genAttrs [ "provides" "_" ] (_: provided here own));
         provided = here: own:
           lib.genAttrs (builtins.filter (n: !(lib.hasPrefix "__" n || n == "_")) (lib.unique (lib.concatMap (a: lib.optionals (builtins.isAttrs a) (builtins.attrNames a)) (standingOf (below "provides" here)))))
             (n: own.provides.${n})
-          // { __functor = _: _: { includes = builtins.attrValues (lib.filterAttrs (n: x: !(isStructuralKey n) && isAspect x) own); }; };
+          // { __functor = _: _: { includes = builtins.attrValues (lib.filterAttrs (n: x: !(isStructuralKey n || classesOf ? ${n}) && (isAspect x || builtins.isAttrs x && x ? meta.denOf)) own); }; };
         # `names`: the authored names above; `place`: the keys; `slot`: Gen's own `provides`, which is no name. An aspect's chain is read on the way down: facts of the whole tree would ask an
         # aspect that is still being declared
         at =
@@ -1075,23 +1130,25 @@ let
             here = standingOf values;
           in
           if gen.aspects.isGuardLeaf v then
-            if builtins.length here == 1 && isFactory (builtins.head here) then builtins.head here
-            else if builtins.any lib.isFunction here then callable.call (builtins.length place == 1 && !(lib.hasPrefix "den:" (builtins.head place))) here (kept place here v) v else v
+            if builtins.length here == 1 && isFactory (builtins.head here) then callable.factory "aspects:${gen.aspects.pathKey place}" (builtins.head here)
+            else if builtins.any lib.isFunction here then callable.call "aspects:${gen.aspects.pathKey place}" (builtins.length place == 1 && !(lib.hasPrefix "den:" (builtins.head place))) here (kept (names ++ [ v.name ]) place here v) v else v
           else if isAspect v then
             let
               inside = if slot then names else names ++ [ v.name ];
               own = builtins.mapAttrs (n: x: if !(reserved ? ${n}) && isAspect x then at (n == "provides") inside (place ++ [ n ]) (below n here) x
+                # one of its functions that names an entity stands in the aspect's `includes` by now
+                else if statedClasses ? ${n} && writes here n && !(builtins.any lib.isFunction (standingOf (below n here))) then reservation.classOf "den.aspects.${builtins.concatStringsSep "." place}.${n}" (standingOf (below n here))
                 else x) v;
             in
             # an aspect's `provides` is also spelt `_`, and what it provides reads as its own where it has nothing by that name. Either holds
             # what was provided and, as in Den, a call that gives all the aspect has nested in it
             (if reservedNames == [ ] then lib.id else own: removeAttrs own reservedNames) (
               if isAspect (own.provides or null) && !(gen.aspects.isGuardLeaf own.provides) then
-                lib.filterAttrs (_: isAspect) own.provides // own // lib.genAttrs [ "provides" "_" ] (_: provided here own)
+                lib.filterAttrs (_: isAspect) own.provides // own // lib.genAttrs [ "provides" "_" ] (_: provided here (own // asideOf inside place here v))
               else
-                own // { _ = provided here own; }
+                own // { _ = provided here (own // asideOf inside place here v); }
             )
-            // kept place here v
+            // kept inside place here v
             # the names above it, as their authors gave them. Gen writes the keys above its place; any other chain came with an
             # aspect assigned by value, and stands
             // lib.optionalAttrs (v ? meta.aspect-chain) {
@@ -1109,18 +1166,23 @@ let
           inherit name;
           includes = [ ];
         })
-      // builtins.mapAttrs (n: at false [ ] [ n ] (below n top)) fleet.aspects;
+      // builtins.mapAttrs (n: at false [ ] [ n ] (below n top)) statedTree.aspects;
     # A policy already has its graph context. Written classes receive theirs from the loader.
     prepareClass =
       context: meta: value:
       let
+        several = builtins.isList (reservation.definitionsOf value);
+        # a list in the list is left for the module system to refuse
+        all = map (x: if builtins.isList x then x else prepareClass context meta x) (reservation.definitionsOf value);
         raw = guarded meta value;
-        fn = if !scoped || !(lib.isFunction raw) then raw else
-          lib.setFunctionArgs (args: raw (builtins.mapAttrs (n: v:
-            if builtins.elem n scopeKinds && v ? denKey && allNodes ? ${v.denKey}
-            then suppliedOf.${v.denKey} else v
-          ) args)) (lib.functionArgs raw);
-        formals = lib.functionArgs fn;
+        # Content reads an entity as the graph that applies it knows it when it is settled, whoever gave it. The tree is every graph's, so a value
+        # that is an early one brings that with it. A closed function is handed what it names, as it is without this.
+        settledIn = builtins.mapAttrs (n: v: if !(builtins.elem n scopeKinds && v ? denKey) then v else if v ? denSettled then v.denSettled null
+          else if scoped && allNodes ? ${v.denKey} then suppliedOf.${v.denKey} else v);
+        formals = lib.functionArgs raw;
+        closed = let p = gen.prelude.patternOf raw; in p.kind == "set" && !p.ellipsis;
+        fn = if !(lib.isFunction raw) || !(builtins.any (n: formals ? ${n}) scopeKinds) then raw
+          else lib.setFunctionArgs (args: raw (settledIn (if closed then builtins.intersectAttrs formals args else args))) formals;
         # what a policy bound where the content stands is the content's, as an entity there is
         coordinates = lib.filterAttrs (n: _: builtins.elem n scopeKinds
           || context != null && n != "self" && context ? ${n} && !(cnf0.moduleArgs ? ${n})) formals;
@@ -1130,11 +1192,14 @@ let
           in lib.setFunctionArgs (args: fn (args // bound))
             (servedOf (removeAttrs formals (builtins.attrNames bound)));
       in
-      if !lib.isFunction value || formals == {} then value
+      # Several are each a definition of its own, so that one which names an entity is asked for it
+      if several then (if context == null && builtins.any (f: lib.isFunction f && builtins.any (n: builtins.elem n scopeKinds) (builtins.attrNames (lib.functionArgs f))) all then lib.mkMerge all else { imports = all; })
+      else if !lib.isFunction value || formals == {} then value
       else if context != null then bind context
       else if builtins.all (n: cnf0.moduleArgs ? ${n}) (builtins.attrNames module) then fn
       else if coordinates == {} then { imports = [ (bind {}) ]; }
       else lib.setFunctionArgs (scope: { imports = [ (bind scope) ]; }) coordinates;
+    settledAs = key: lib.optionalAttrs (scoped && allNodes ? ${key}) { denSettled = _: suppliedOf.${key}; };
     # A class module that names entities beside the module system's arguments, where that system also supplies one of those
     # names (`_module.args`): the aspect's `meta.collisionPolicy`, else the entity's own, else the configuration's.
     # gen-rules applies the entities, so the check stands in the module it applies.
@@ -1182,14 +1247,16 @@ let
               imports = [ (v (args // lib.genAttrs bound system)) ];
             }
             // {
-              config = lib.optionalAttrs (options ? warnings) { warnings = lib.mkIf (found != [ ]) found; };
+              # a target without `warnings` is told where it is evaluated, and given no definition
+              config = if options ? warnings then { warnings = lib.mkIf (found != [ ]) found; }
+                else { _module.check = lib.mkIf (lib.foldr lib.warn false found) true; };
             };
         };
     # raw definitions as they are loaded: a battery that is also a function stands in an includes list by its name
-    prepared = preparedAt 0;
-    preparedAt = position: (preparing position).definition false;
+    prepared = preparedAt words 0;
+    preparedAt = words: position: (preparing position).definition words false;
     # the same of the tree itself, where every name is an aspect's, that of a class or of a key an aspect has among them
-    treeAt = position: (preparing position).definition true;
+    treeAt = words: position: (preparing position).definition words true;
     preparing =
       position:
       let
@@ -1228,11 +1295,17 @@ let
               meta = if v ? meta._type then lib.mkMerge [ v.meta stamp ] else v.meta or { } // stamp;
             };
         # what the tree holds is written nowhere, so a place says that somebody changed it
-        editOf = v: lib.findFirst (pos: pos != null) null (map (n: builtins.unsafeGetAttrPos n v) (classNames ++ lib.optionals (!(v ? __functor || lib.hasPrefix "den:" v.key)) [ "name" "includes" "excludes" ]));
+        editOf = v: who.written (classNames ++ lib.optionals (!(v ? __functor || lib.hasPrefix "den:" v.key)) [ "name" "includes" "excludes" ]) v;
+        # a function with a name of its own
+        isRenamed = v: who.declared (who.of v) != gen.aspects.aspectKey v;
+        # a key that an aspect made a class still reads as an aspect, and the tree has none there
+        contentKey = v: lib.findFirst (n: !(statedClasses ? ${n}) && declaredClasses ? ${n}) null (builtins.tail (lib.splitString "/" (gen.aspects.aspectKey v)));
         element =
           v:
           if builtins.isList v then
             map element v
+          else if declaredClasses != { } && builtins.isAttrs v && v ? key && (gen.aspects.isGuardLeaf v || v ? id_hash) && contentKey v != null then
+            throw "den: `den.aspects.${builtins.concatStringsSep "." (lib.splitString "/" (gen.aspects.aspectKey v))}` is no aspect: an aspect declares `${contentKey v}` as a class (`classes.${contentKey v}`), and this is content of it. Include the aspect that holds it"
           else if builtins.isAttrs v && v ? key && v ? id_hash && editOf v != null then
             let
               edit = editOf v;
@@ -1242,18 +1315,25 @@ let
                 __defPos = "declaration:${v.key}";
                 __defValue = _: body;
                 denChain = (v.meta.aspect-chain or []) ++ [v.name];
-                __denEdit = v.key;
-                __denCopy = callCut.copyOf v;
+                denOf = who.of v;
                 __editAt = "${edit.file}:${toString edit.line}:${toString edit.column}";
               };
             }
+          else if builtins.isAttrs v && !(v ? key) && v ? meta.denOf.id then who.settled v
+          # one that is declared outside the tree, under `settings`, as a copy of one that stands in it
+          else if builtins.isAttrs v && !(v ? key) && v ? meta.denOf.aside then
+            let own = who.of v; change = if own.once then null else who.written (classNames ++ attributeNames ++ [ "includes" "excludes" ]) v; body = builtins.intersectAttrs (lib.genAttrs (classNames ++ attributeNames ++ [ "name" "includes" "excludes" ]) (_: null)) (callable.written v); in
+            body // { meta = removeAttrs v.meta [ "aspect-chain" ] // { __defPos = "declaration:${v.meta.denOf.of}"; __defValue = _: body; denChain = v.meta.aspect-chain or [ ] ++ [ v.name ]; denOf = removeAttrs own [ "aside" ]; } // lib.optionalAttrs (change != null) { __editAt = "${change.file}:${toString change.line}:${toString change.column}"; }; }
           else if builtins.isAttrs v && v ? __functor && v ? key then
             v.key
+          # a set of such ones is the place they stand at
+          else if builtins.isAttrs v && !(v ? meta || v ? name || v ? _type || builtins.any (n: statedClasses ? ${n} || attributesDeclared ? ${n}) (builtins.attrNames v)) && who.named v != null then
+            let o = who.named v; at = lib.splitString "/" o.of; in element (v // { name = lib.last at; meta = { aspect-chain = lib.init at; denOf = o // { aside = true; }; }; })
           # a set that says nothing itself and is called with nothing is what it gives (`_` of an aspect)
           else if builtins.isAttrs v && v ? __functor && !(v ? name || v ? includes || v ? __functionArgs) && lib.functionArgs v == { } then v.__functor v { }
           # a function that came in under `den.ful` stands in a part that bears its name
-          else if v.meta.__denFul or false then { inherit (v) name meta; includes = [ (v.__functor v) ]; }
-          else if gen.aspects.isGuardLeaf v && callCut.copyOf v != null then { inherit (v) name; meta.__denCopy = callCut.copyOf v; includes = [ (functionOf v) ]; }
+          else if v.meta.__denFul or false then { inherit (v) name meta; includes = [ v.__fn ]; }
+          else if gen.aspects.isGuardLeaf v && isRenamed v then { inherit (v) name; meta.denOf = who.of v; includes = [ (functionOf v) ]; }
           # an aspect defined by several functions is named by its place: Gen takes the value at its own place alone
           else if gen.aspects.isGuardLeaf v && (v ? fragments || bare && v.meta.loc or [ ] != [ ] && builtins.head v.meta.loc != "den:unbound") then
             gen.aspects.aspectKey v
@@ -1263,24 +1343,31 @@ let
         # What a policy brings is given by a function, which may hold none: a declared aspect is named there, and a copy that was changed, or
         # is another evaluation's, is what it holds.
         valueless = e: if builtins.isList e then map valueless e else if e ? meta.__defValue then e // { meta = removeAttrs e.meta [ "__defValue" ]; } else e;
+        # A battery by which a host takes what its users write: that is settled before a policy brings anything, and who delivers it there says so
+        # (`modulesAt`, core/effects.nix). Applied as any function it would bring a part of it.
+        asksOfUsers = v: let key = if builtins.isAttrs v then toString v.key or "" else ""; asks = declaredFacts.nodeData.${declaredFacts.nodeIdOf.${key} or ""}."den:accepts" or [ ]; in
+          if lib.hasPrefix "den:batteries:" key && asks != [ ] then { inherit (v) name; "den:accepts" = asks; meta.denOf = who.of v; } else null;
         lateElement = v:
           if builtins.isList v then map lateElement v
+          else if asksOfUsers v != null then asksOfUsers v
           else if !(builtins.isAttrs v) then v
           else if gen.aspects.isGuardLeaf v then
             if same.applied (gen.aspects.aspectKey v) v true == true then gen.aspects.aspectKey v
-            else if callCut.copyOf v != null then element v
+            else if isRenamed v then element v
             else (lib.findFirst (table: table ? ${v.body.id or ""}) (throw "den: a policy includes a changed copy of `${gen.aspects.aspectKey v}`, an aspect written as a function; include the aspect, or declare the copy")
               (builtins.attrValues fleet.lambdas)).${v.body.id}.fn
           else if v ? key && v ? id_hash && editOf v == null then
             if same.aspect v == v.key then v.key
-            else builtins.intersectAttrs (lib.genAttrs (classNames ++ attributeNames ++ [ "name" "includes" "excludes" ]) (_: null)) v // { meta = { __defPos = same.aspect v; denChain = v.meta.aspect-chain or [ ] ++ [ v.name ]; }; }
+            else builtins.intersectAttrs (lib.genAttrs (classNames ++ attributeNames ++ [ "name" "includes" "excludes" ]) (_: null)) v // { meta = { __defPos = same.aspect v; denOf = who.of v; denChain = v.meta.aspect-chain or [ ] ++ [ v.name ]; }; }
           else valueless (element v);
+        # what an aspect says of itself may stand in another definition of it
+        metaAt = at: v: if at ? place then (lib.attrByPath at.place { } fleet.aspects).meta or null else v.meta or null;
         # `depth` is 0 for the attribute set of aspects itself, 1 for an aspect declared there
         aspectAt =
-          at: v': let v = if v'.meta.__denFul or false && v' ? __functor then v'.__functor v' else callable.written v'; in
+          at: v': let v = if v'.meta.__denFul or false && v' ? __functor then v'.__fn else callable.written v'; in
           let
             top = at.depth == 0;
-            below = removeAttrs at [ "inline" "called" "tree" ] // {
+            below = removeAttrs at [ "inline" "called" "tree" "place" ] // {
               depth = at.depth + 1;
             };
             # `_` and `provides` of one definition are two; below an aspect's own `provides` wins
@@ -1293,11 +1380,11 @@ let
             # Gen decides such a function by who holds its names, and `class` is held by nobody
             if at.applied or false && lib.functionArgs v ? class && !(lib.functionArgs v).class then
               throw "den: a function in an aspect function's result asks for `class`, which no entity gives an aspect; write the content under its class"
-            else if at.loose or false && at.applied or false then returning (needsScope v)
-            else if bare then needsScope v
+            else if at.loose or false && at.applied or false then returning (at.words.needsScope v)
+            else if bare then at.words.needsScope v
             # the chain of aspects a function stands in is a name nobody gives
-            else if lib.functionArgs v ? aspect-chain then needsScope v
-            else elements.reading (n: nativeNames ? ${n}) v
+            else if lib.functionArgs v ? aspect-chain then at.words.needsScope v
+            else elements.reading (n: at.words.native ? ${n}) v
           else if !(builtins.isAttrs v) || lib.isFunction v || lib.isDerivation v || gen.aspects.isGuardLeaf v then
             v
           else if v._type or null == "if" || v._type or null == "override" then
@@ -1313,14 +1400,15 @@ let
               ) v.contents;
             }
           # a function that gives back an aspect brings it, as one that lists it does
-          else if at.applied or false && at.depth == 1 && v ? key && v ? id_hash then aspectAt at { includes = [ v ]; }
+          # and one that is declared as another that stands outside the tree
+          else if at.applied or false && at.depth == 1 && v ? key && v ? id_hash || !(at.inline or false) && v ? meta.denOf.aside then aspectAt at { includes = [ v ]; }
           else if at.applied or false && ofTree v then
             { inherit (v) key id_hash; }
           else if v ? __includeElement || v ? _type || v ? key && v ? id_hash then
             v
           # of an aspect of `den.ful`, `_` is what reads back, and holds its `provides` again
           else if v ? _ && v ? meta.denChain then aspectAt at (removeAttrs v [ "_" ])
-          else if v ? _ && !(top || classesOf ? _) then
+          else if v ? _ && !(top || at.words.classes ? _) then
             aspectAt at (removeAttrs v [ "_" ] // lib.optionalAttrs (!(v ? provides)) { provides = v._; })
             // lib.optionalAttrs (v ? provides) {
               provides = lib.mkMerge [
@@ -1330,16 +1418,14 @@ let
             }
           else
             let
-              unread = (if at.applied or false then reservedNames else withheld) ++ lib.optional (data == null) "settings";
-              # `settings` without its data; null where nothing is left
-              data = if top || !(v ? settings) || !free then { } else aspectsOf v.settings;
-              kept = (if unread == [ ] then v else removeAttrs v unread) // lib.optionalAttrs (data != null && data != { }) { settings = data; };
+              unread = (if at.applied or false then reservedNames else at.words.withheld) ++ lib.optional (!top && at.words.free) "settings";
+              kept = if unread == [ ] then v else removeAttrs v unread;
               u = if v ? excludes && !top then kept // { excludes = underProperties callable.written v.excludes; } else kept;
             in
-            cutting at u (builtins.mapAttrs (
+            carried at (cutting at u (builtins.mapAttrs (
               n: x:
               if at.tree or false then
-                aspectAt (below // { called = n; } // lib.optionalAttrs (n == "den:unbound") { loose = true; }) x
+                aspectAt (below // { called = n; place = [ n ]; } // lib.optionalAttrs (n == "den:unbound") { loose = true; }) x
               else if n == "includes" then
                 underProperties (x: if !(builtins.isList x) then aspectAt (below // { called = n; }) x else
                 lib.concatMap (i: lib.concatMap (i: map (aspectAt (below // { inline = true; })) (elements.placed (at.loose or false || bare)
@@ -1347,33 +1433,35 @@ let
               else if !top && (n == "description" || n == "name") then
                 if n == "name" then settled at x else settled (removeAttrs at [ "called" ]) x
               else if reserved ? ${n} then x
-              else if classesOf ? ${n} && builtins.isList x then
-                { imports = map (prepareClass null (v.meta or null)) x; }
-              else if classesOf ? ${n} then
-                prepareClass null (v.meta or null) x
+              else if at.words.classes ? ${n} then
+                # what a function gives is merged by nobody
+                let given = prepareClass null (metaAt at v) x; in if at.applied or false && given._type or null == "merge" then { imports = given.contents; } else given
               else if n == "excludes" && at.late or false then x
               else if n == "excludes" && at.applied or false && at.depth > 1 && readAs n x != [ ] then
                 # a part of the result is no declared aspect, and nothing finds an exclude on it (core/excludes.nix)
                 throw "den: a part of an aspect function's result has `excludes`: a position inside the graph, and that is not supported yet; put it on the host, a kind or the root"
               else if n == "excludes" && at.applied or false then
                 # a guard's output holds no function: of a battery call it needs the call alone
-                underProperties (refs: if builtins.isList refs then map (r: if builtins.isAttrs r && r.__isPolicy or false then { inherit (r) __isPolicy name; } else if builtins.isAttrs r && r ? meta.denCall then { inherit (r) name; meta = { inherit (r.meta) denCall; }; } else if ofTree r then { inherit (r) key id_hash; } else r) refs else refs) x
-              else if attributesDeclared ? ${n} || n == "meta" || n == "admits" || n == "policies" || n == "excludes" then
+                underProperties (refs: if builtins.isList refs then map (r: if builtins.isAttrs r && r.__isPolicy or false then { inherit (r) __isPolicy name; } else if ofTree r then { inherit (r) key id_hash; } else named r) refs else refs) x
+              else if attributesDeclared ? ${n} || n == "meta" || n == "classes" || n == "admits" || n == "policies" || n == "excludes" then
                 x
               else
                 # what an aspect provides, written again, without the call it reads with
-                aspectAt (below // { called = n; }) (if n == "provides" && builtins.isAttrs x then removeAttrs x [ "__functor" ] else x)
-            ) (if top then u else stamped at u));
+                aspectAt (below // { called = n; } // lib.optionalAttrs (at ? place) { place = at.place ++ [ n ]; }) (if n == "provides" && builtins.isAttrs x then removeAttrs x [ "__functor" ] else x)
+            ) (if top then u else stamped at u)));
+        # Gen's door reads all that a function's result says, and what a call was given is not to be read for that: who the call is goes beside it
+        carried = at: v: if !(at.applied or false) || at.loose or false || bare || !(v ? meta.denOf.once && v.meta.denOf ? id) then v
+          else v // { meta = v.meta // { denOf = removeAttrs v.meta.denOf [ "id" "paths" ] // { beside = true; }; }; includes = v.includes or [ ] ++ [ (elements.carrying { "den:call" = { inherit (v.meta.denOf) id; paths = v.meta.denOf.paths or null; }; }) ]; };
         # What a function gives may exclude as an aspect does, below itself: by the names of the nodes, since it may hold no function. What is no
         # node stays as it is written: where a policy brought it a reading looks for it, elsewhere it is refused where it is read.
+        named = ref: if builtins.isAttrs ref && (ref ? meta.denOf || ref.meta.__denFul or false || gen.aspects.isGuardLeaf ref && isRenamed ref || !(ref ? key || ref ? __isPolicy) && who.named ref != null) then lib.optionalAttrs (ref ? name) { inherit (ref) name; } // { meta.denOf = who.named ref; } else ref;
         cutting = at: written: v:
           let
             refs = lib.flatten written.excludes; others = builtins.filter (ref: cutsIn ref == [ ]) refs;
             reads = written ? excludes && (at.late or false || builtins.isList written.excludes && others == [ ]);
             # What has its node is carried as well, since a copy of it has none and a reading looks for it. What was written as a function is
             # carried by its name, for a result may hold none.
-            named = ref: let copy = callCut.copyOf ref; in if copy != null then { inherit (ref) name; meta.__denCopy = copy; } else if ref.meta.__denFul or false then { inherit (ref) name meta; } else ref;
-            carried = lib.optionals reads (map named (builtins.filter (ref: !(gen.aspects.isGuardLeaf ref && callCut.copyOf ref == null) && (at.late or false || cutsIn ref == [ ] || ref.__isPolicy or false)) refs));
+            carried = lib.optionals reads (map named (builtins.filter (ref: !(gen.aspects.isGuardLeaf ref && !(isRenamed ref)) && (at.late or false || cutsIn ref == [ ] || ref.__isPolicy or false)) refs));
             data = lib.optionalAttrs (at.late or false) (builtins.intersectAttrs (attributesDeclared // classesOf) written) // lib.optionalAttrs (carried != [ ]) { excludes = carried; };
           in
           if at.loose or false || bare then v
@@ -1383,13 +1471,14 @@ let
             // lib.optionalAttrs (data != { }) { includes = [ (elements.carrying data) ] ++ v.includes or [ ]; };
       in
       {
-        inherit aspectAt element;
+        inherit aspectAt element asksOfUsers;
         definition =
-          tree: d:
+          words: tree: d:
           d
           // {
             value = aspectAt {
-              inherit position tree;
+              inherit position tree words;
+              ${if tree then null else "place"} = [ "den:default" ];
               depth = 0;
               step = 1.0;
             } d.value;
@@ -1408,7 +1497,7 @@ let
     # What a policy brings may exclude, as an aspect may: `late`.
     preparedIn = loose: late: v: if loose then preparedLoose v else if !late then preparedClosed v else preparedLate v;
     # what comes of it is marked: to look up who asked would read every aspect's functions
-    preparedLate = v: let r = (preparing 0).aspectAt { position = 0; depth = 1; step = 1.0; applied = true; late = true; } v; in r // { meta = r.meta or { } // { __late = true; }; };
+    preparedLate = v: let p = preparing 0; asks = p.asksOfUsers v; r = p.aspectAt { position = 0; depth = 1; step = 1.0; applied = true; late = true; inherit words; } (if asks != null then asks else v); in r // { meta = r.meta or { } // { __late = true; }; };
     preparedLoose = preparedAs true;
     preparedClosed = preparedAs false;
     preparedAs = loose: (preparing 0).aspectAt {
@@ -1416,7 +1505,7 @@ let
       depth = 1;
       step = 1.0;
       applied = true;
-      inherit loose;
+      inherit loose words;
     };
     # What a function may return beside an aspect: a condition, which stands in it as in a list, and in content that is resolved by
     # itself, where no policy fires, a list of what it includes.
@@ -1500,14 +1589,8 @@ let
               fn = lib.setFunctionArgs (
                 args:
                 let
-                  captured = n: value:
-                    if !(builtins.isAttrs value && value ? denKey && (isCreated value.denKey || regional value.denKey))
-                    then value else value // {
-                      hasAspect = selected.hosts.${value.denKey}.context.host.hasAspect or
-                        (throw "den: hasAspect on a captured ${n} in a created scope requires its pre-placement graph");
-                    };
                   loose = looseBodies ? ${reg.id or ""};
-                  held = if scoped then builtins.mapAttrs captured args else args;
+                  held = builtins.mapAttrs captured args;
                   given = reg.fn held;
                   # as in Den, a function of no name that a function gives is called as well
                   result = asAspect loose (if builtins.isFunction given && builtins.functionArgs given == { } then given held else given);
@@ -1525,43 +1608,25 @@ let
         )
       ) fleet.lambdas
     );
+    treeFrom = words: defs: (M.evalModuleTree { } ([
+      { options.aspects = (gen.aspects.mkAspectSchema words.cnf).mkAspectOption { }; }
+      { options.lambdas = gen.rules.lambdas; }
+    ] ++ map (loadWith words.cnf) defs)).config;
+    treeWith = words: treeFrom words ([ { _file = file; config.aspects = denAspects words; } ]
+      # a key of its own for each definition: Gen names a function by it, and two definitions of one aspect may each be one
+      ++ lib.imap0 (i: d: { _file = d.file; key = "den:default:${toString i}"; config.aspects."den:default" = d.value; }) (lib.imap0 (preparedAt words) default)
+      ++ lib.imap0 (i: d: { _file = d.file; key = "den:${toString i}"; config.aspects = d.value; }) (lib.imap0 (treeAt words) (catalog.definitions ++ aspects)));
+    # What the configuration declares is merged once, and every graph has it from the first; a second time where its aspects declare classes.
+    statedTree = if scoped then selected.statedTree else treeWith statedWords;
+    declaredTree = if scoped then selected.declaredTree else if declaredClasses == { } then statedTree else treeWith words;
+    # A graph adds what its own entities list. Both have a table of what stands in the aspects, by the aspect.
     fleet =
-      (M.evalModuleTree { } (
-        [
-          { options.aspects = (gen.aspects.mkAspectSchema cnf0).mkAspectOption { }; }
-          { options.lambdas = gen.rules.lambdas; }
-          {
-            options.nodes = M.mkOption { type = M.types.attrsOf M.types.raw; };
-            config.nodes = builtins.mapAttrs (_: aspects: { inherit aspects; }) aspectsAt;
-          }
-          (load {
-            _file = file;
-            config.aspects = denAspects;
-          })
-          (load {
-            _file = file;
-            config.aspects = (treeAt 0 { value = entityAspects; }).value;
-          })
-        ]
-
-        # a key of its own for each definition: Gen names a function by it, and two definitions of one aspect may each be one
-        ++ lib.imap0 (
-          i: d:
-          load {
-            _file = d.file;
-            key = "den:default:${toString i}";
-            config.aspects."den:default" = d.value;
-          }
-        ) (lib.imap0 preparedAt default)
-        ++ lib.imap0 (
-          i: d:
-          load {
-            _file = d.file;
-            key = "den:${toString i}";
-            config.aspects = d.value;
-          }
-        ) (lib.imap0 treeAt (catalog.definitions ++ aspects))
-      )).config;
+      let own = treeFrom words [ { _file = file; config.aspects = (treeAt words 0 { value = entityAspects; }).value; } ]; in
+      {
+        aspects = declaredTree.aspects // own.aspects;
+        lambdas = declaredTree.lambdas // own.lambdas // builtins.mapAttrs (at: table: declaredTree.lambdas.${at} // table) (builtins.intersectAttrs declaredTree.lambdas own.lambdas);
+        nodes = builtins.mapAttrs (_: aspects: { inherit aspects; }) aspectsAt;
+      };
     cnf = cnf0 // {
       ref =
         args:
@@ -1570,12 +1635,26 @@ let
         in
         r;
     };
+    # An entity as a function is handed it. Where the place is read in this graph, what was applied there stays in the settled one, so it asks as it
+    # would there, and reads the record that the policy handed over.
+    captured = n: value:
+      if !(builtins.isAttrs value && value ? denKey) then value
+        else if !scoped then told value // { hasAspect = walkedStanding.${value.denKey}.context.${allNodes.${value.denKey}.kind or "host"}.hasAspect or (
+          let settled = (if nodes ? ${value.denKey} then whole.graph.suppliedOf.${value.denKey} else value).hasAspect; in {
+            # what is no aspect is refused before the settled graph is asked
+            __functor = _: ref: if builtins.isAttrs ref then settled ref else value.hasAspect ref;
+            inherit (settled) forClass forAnyClass aspects allAspects aspectsForClass;
+          }); }
+        else if !(isCreated value.denKey || regional value.denKey) then value else value // settledAs value.denKey // {
+          hasAspect = selected.hosts.${value.denKey}.context.${allNodes.${value.denKey}.kind}.hasAspect or
+            (throw "den: hasAspect on a captured ${n} in a created scope requires its pre-placement graph");
+        };
     # what a policy is told of the place it is listed at is the door's own name for it, which says who it stands there for
     # A function inside a function's result comes to the door as `captured`: what it gives is prepared as what any function gives is.
     applyAspect = args: aspectDoor (args
       // lib.optionalAttrs (args.context ? denLate) { context = args.context // { denLate = args.context.denLate (placeOnly args.id); }; }
       // lib.optionalAttrs (args.captured or null != null) { captured = lib.setFunctionArgs (a:
-        let r = asAspect bare (args.captured a); in
+        let r = asAspect bare (args.captured (if scoped then a else builtins.mapAttrs (_: v: if v ? denKey then told v else v) a)); in
         if builtins.isList r then { includes = [ (elements.listing r) ]; }
         else if !(builtins.isAttrs r) || r ? _type || r ? __functor || r ? meta._type then r
         else preparedIn bare (lib.functionArgs args.captured ? denLate) r // { meta = r.meta or { } // { __returned = true; }; }) (lib.functionArgs args.captured); });
@@ -1639,7 +1718,7 @@ let
       key:
       if nodes.${key}.listed or false then [ ] else
       let
-        n = nodes.${key};
+        n = asPlaced.${key} or nodes.${key};
         wanted = if n.kind == partsKind || n.created or false then [ ] else lib.unique (denKinds.aspectNames n);
         present = builtins.filter (a: fleet.aspects ? ${a}) wanted;
         # `den.aspects.<host>.<user>` is the user's own on that host
@@ -1666,14 +1745,13 @@ let
           ++ lib.optional (!(n.created or false)) "den:default"
           ++ [ (kindAspect n.kind) ]
           ++ lib.optionals (n.parent == null) (map (kind: "den:root:${kind}") (rootsAbove n))
-          ++ lib.optional (n.kind == "host" && transition) "den:transition"
           ++
             lib.warnIf (present == [ ] && wanted != [ ] && nested == [ ])
               "den.aspects.${builtins.concatStringsSep " / den.aspects." wanted} not defined — entity gets empty aspect"
               present
       )
       ++ nested
-      ++ lib.optional (statesAspects n) (gen.aspects.pathKey [ (entityAspect key) ]);
+      ++ lib.optional (statesAspects n && n.lists or [ ] == [ ]) (gen.aspects.pathKey [ (entityAspect key) ]);
 
     # ---- what one entity provides to another: an aspect's `provides.<to>`, for every aspect its giver includes
     # The keys an aspect's `provides` answers to at an entity, as Den reads them: its own name, wherever it stands; at a user
@@ -1733,6 +1811,8 @@ let
       if noPartProvides then id: lib.last (gen.aspects.parsePath id)
       else id: if givers ? ${id} then facts.nodeData.${id}.name else lib.last (gen.aspects.parsePath id);
     # every aspect an entity includes or is provided, before any condition is decided, and what each of them provides it
+    # each once, in their order: a list made longer one by one is copied every time
+    distinct = xs: map (x: x.key) (builtins.genericClosure { startSet = map (key: { inherit key; }) xs; operator = _: [ ]; });
     reach = lib.genAttrs keys (
       key:
       let
@@ -1747,14 +1827,12 @@ let
           let
             ids = map (a: facts.nodeIdOf.${a}) aspects;
           in
-          lib.unique (ids ++ lib.concatMap reached ids);
+          distinct (ids ++ lib.concatMap reached ids);
         all = from start;
       in
       {
         inherit all;
-        # what it reaches without Den's transition default
-        stated = from (lib.remove (gen.aspects.pathKey [ "den:transition" ]) start);
-        members = lib.unique (start ++ lib.concatMap given all);
+        members = distinct (start ++ lib.concatMap given all);
       }
     );
     reachedBy = key: reach.${key}.all;
@@ -1785,44 +1863,32 @@ let
       host: name: builtins.any (l: builtins.elem name (excludedPolicies (l.deny or [ ]))) (admissionAt host);
     # what a host's batteries ask for from its users, and what of it the host admits
     hostsOfUsers = lib.unique (map hostOf (builtins.attrValues gives));
-    asked = lib.genAttrs hostsOfUsers (
-      host:
-      let
-        of = ids: lib.concatMap (id: facts.nodeData.${id}."den:accepts" or [ ]) ids;
-      in
-      {
-        all = of (reachedBy host);
-        stated = of reach.${host}.stated;
-      }
-    );
-    accepted = if !anyAdmission then lib.genAttrs hostsOfUsers (
-      host: lib.concatMap (id: facts.nodeData.${id}."den:accepts" or [ ]) (reachedBy host)
-    ) else lib.genAttrs hostsOfUsers (
-      host:
-      builtins.filter (
-        a: admitsBattery host (if a ? users then "user-aspects" else "mutual-provider") == "admitted"
-      ) asked.${host}.all
-    );
+    askedIn = graph: host: lib.concatMap (i: i.entry."den:accepts" or [ ]) (builtins.attrValues graph.${host}.items);
+    acceptedIn = graph: host:
+      let all = askedIn graph host; in
+      if !anyAdmission then all else builtins.filter (a: admitsBattery host (if a ? users then "user-aspects" else "mutual-provider") == "admitted") all;
+    accepted = lib.genAttrs hostsOfUsers (acceptedIn unjoined.contentGraph);
+    # The same without what a policy excludes there. Policies are decided with what a user gives his host, so they are asked with the first, and what is
+    # delivered with this one.
+    acceptedStill = lib.genAttrs hostsOfUsers (acceptedIn projected.contentGraph);
     # why a host that denies by default refuses what is brought to it; asked of the host alone, so others build
     admissionRefusal =
       host:
       let
         name = nodes.${host}.record.name;
-        own = builtins.any (a: a ? users);
+        own = builtins.any (a: a ? users); all = askedIn unjoined.contentGraph host;
         unasked = lib.findFirst (
           k: hostOf k == host && givenBy k (toHostOf k) ++ givenBy host (toHostOf k) != [ ]
         ) null (builtins.attrValues gives);
         provided = builtins.head (givenBy unasked (toHostOf unasked) ++ givenBy host (toHostOf unasked));
         policy = builtins.concatStringsSep "/" (builtins.filter (s: s != "provides") (gen.aspects.parsePath provided));
       in
-      if !(asked ? ${host}) then
+      if !(accepted ? ${host}) then
         null
-      else if own asked.${host}.stated && admitsBattery host "user-aspects" == "refused" then
+      else if own all && admitsBattery host "user-aspects" == "refused" then
         "den: ${name} includes den.batteries.user-aspects but admits.default = \"deny\" and it is not in admits.allow; add it to admits.allow"
-      else if own asked.${host}.all && admitsBattery host "user-aspects" == "refused" then
-        "den: ${name} receives users' content through the transition default (den.batteries.user-aspects) but admits.default = \"deny\"; add den.batteries.user-aspects to admits.allow, or set den.migrations.user-host-content.acknowledged = true"
       else if
-        builtins.any (a: a.provides or false) asked.${host}.all
+        builtins.any (a: a.provides or false) all
         && admitsBattery host "mutual-provider" == "refused"
         && !(own accepted.${host})
         && unasked != null
@@ -1831,10 +1897,8 @@ let
       else
         null;
     # accepting a user's own content accepts what its aspects provide too
-    acceptsProvides =
-      host: name: builtins.any (a: a.provides or false) accepted.${host} || acceptsUser host name;
-    acceptsUser =
-      host: name:
+    acceptsProvidesIn = accepted: host: name: builtins.any (a: a.provides or false) accepted.${host} || acceptsUserIn accepted host name;
+    acceptsUserIn = accepted: host: name:
       !kinds.user.isolated && builtins.any (a: a ? users && (a.users == null || builtins.elem name a.users)) accepted.${host};
     # what a user gives its host is evaluated as that user and lands in the host's own class: a node beside the user's.
     # It holds what the host accepts: the user's own content for the host's class, and what the user's aspects provide
@@ -1851,16 +1915,11 @@ let
     aspectsAt =
       lib.genAttrs keys (key: reach.${key}.members)
       // builtins.mapAttrs (_: parentRoots) parentViews
-      // builtins.mapAttrs (
-        _: k:
-        lib.unique (
-          givenAbove k (toUser k)
-          ++ lib.optionals (acceptsUser (hostOf k) nodes.${k}.record.name) reach.${k}.members
-          ++ lib.optionals (acceptsProvides (hostOf k) nodes.${k}.record.name) (
-            givenAbove k (toHostOf k) ++ givenBy k (toHostOf k)
-          )
-        )
-      ) gives;
+      // builtins.mapAttrs (_: givenIn accepted) gives;
+    givenIn = accepted: k: lib.unique (
+      givenAbove k (toUser k)
+      ++ lib.optionals (acceptsUserIn accepted (hostOf k) nodes.${k}.record.name) reach.${k}.members
+      ++ lib.optionals (acceptsProvidesIn accepted (hostOf k) nodes.${k}.record.name) (givenAbove k (toHostOf k) ++ givenBy k (toHostOf k)));
 
     # ---- excludes on a host, a home, a kind or the root
     containment = builtins.mapAttrs (k: n: {
@@ -1952,8 +2011,9 @@ let
             home = lib.optionalAttrs (allNodes ? "home-${key}");
           in
           appliedResult ((gen.aspects.mkGuardVocab (cnf0 // { ref = applyAspect; })).applyGuardWith {
+            # (what it excludes is known before any place is found, so it is asked of the registry's record)
             context = {
-              ${f.owner.kind} = suppliedOf.${key};
+              ${f.owner.kind} = suppliedOf.${key} // { denAsSaid = true; };
             }
             // home { user = suppliedOf."home-${key}"; };
             sources = {
@@ -1994,6 +2054,7 @@ let
           refusalAt = _: _: _: null;
           callsAt = _: [ ];
           goneFrom = _: [ ];
+          conditions = { };
           guarded = _: p: p;
           aspectOf = id: id;
           cut = p: p;
@@ -2093,6 +2154,7 @@ let
           ) below)
       ) contained;
       inherit (gen) prelude aspects graph;
+          inherit who;
       inherit (declaredFacts) references;
       inherit (excluded) contentKey isGone declaredOf;
       authored = if settled && landing != null then authoredIn (reachedHere.including (found ++ included) parts.aspects declaredFacts) else authored;
@@ -2160,7 +2222,7 @@ let
     authoredIn = facts: import ./authored.nix {
       inherit lib facts;
       inherit (gen.aspects) isGuardLeaf;
-      instantiates = if landing != null then lib.mergeAttrsList (map (n: (rowOf n).instantiates) (builtins.attrNames aspectsAt)) else relation.instantiates;
+      instantiates = lib.mergeAttrsList (map (n: (rowOf n).instantiates) (builtins.attrNames aspectsAt));
       inherit (excluded) declaredOf;
       inherit places;
       unbound = declaredFacts.nodeIdOf.${gen.aspects.pathKey [ "den:unbound" ]} or null;
@@ -2179,18 +2241,17 @@ let
         hasAspect = hasAspect (if n.ofHome or false then n.parent else key);
         inherit (hasAspect (if n.ofHome or false then n.parent else key)) aspects;
       }
-      // lib.optionalAttrs (n.kind == "host" && settingsOf != null) {
-        settings = settingsOf [ "den" "hosts" n.system n.name "settings" ] (
-          lib.optional (n.record ? settings) {
-            _file = "<den.hosts>";
-            config = n.record.settings;
-          }
-        );
-      }
+      // lib.optionalAttrs (n.kind == "host" && settingsOf != null) { settings = settingsAt n n.record; }
       // lib.optionalAttrs (n.kind == "user") {
         host = if n.ofHome or false then homeHost n.parent else suppliedOf.${n.parent};
       }
     ) allNodes;
+    settingsAt = n: record: settingsOf [ "den" "hosts" n.system n.name "settings" ] (
+      lib.optional (record ? settings) {
+        _file = "<den.hosts>";
+        config = record.settings;
+      }
+    );
     settingsOf = settings.read (
       map (v: {
         at = v.meta.loc;
@@ -2209,16 +2270,16 @@ let
       let
         alone = at: view {
           systems = systemsAbove;
-          inherit kinds attributeValues rooted builtOf;
-          key = if at == null then null else owner;
+          inherit kinds attributeValues rooted builtOf declaredTree statedTree;
+          # what another lists may be asking here, so its place is not taken from the graph that holds the others
+          settledPlace = _: null; listBefore = _: null;
           landing = owner;
           hosts = lib.optionalAttrs (at != null) { ${owner} = at; };
           frames = if at == null then [] else builtins.filter isScope at.above;
         };
         plain = alone null;
         # where the entity stands: a policy placed it, or gave it users itself
-        # Whom its policies give it is asked of its own view as well: the walk reads the lists of all.
-        at = if walkedHosts ? ${owner} then let f = walkedHosts.${owner}; in f // { children = (alone (f // { children = [ ]; })).graph.effects.childrenAt owner; } else plain.graph.effects.frameAt owner;
+        at = walkedHosts.${owner} or (plain.graph.effects.frameAt owner);
       in if at == null then plain else alone at
     ) nodes;
     registry =
@@ -2360,6 +2421,9 @@ let
       let
         home = "home-${key}";
         host = nodes.${key}.record.host;
+        lookup = lib.optionalAttrs (!(byItself key)) (placedIn key)
+          # a `user@host` home reads the host its name binds; that host does not contain it
+          // lib.optionalAttrs (nodes.${key}.kind == "home" && host != null) { host = sourceId "${home}/host"; };
       in
       {
         sources = lib.genAttrs' (ancestorsOf (if allNodes ? ${home} then home else key)) (
@@ -2367,10 +2431,17 @@ let
         ) // heldAt nodes.${key};
         members = map (a: facts.nodeIdOf.${a}) aspectsAt.${key};
       }
-      # a `user@host` home reads the host its name binds; that host does not contain it
-      // lib.optionalAttrs (nodes.${key}.kind == "home" && host != null) {
-        lookup.host = sourceId "${home}/host";
-      };
+      // lib.optionalAttrs (lookup != { }) { inherit lookup; };
+    # The scopes that a policy placed an entity in, by kind, where the graph does not hold them as entities: the walk's own.
+    placedIn = key: if scoped || !walked then { } else
+      let at = lib.findFirst (k: walkedStanding ? ${k}) null (ancestorsOf key); in
+      if at == null then { } else lib.listToAttrs (map (f: lib.nameValuePair f.kind f.key) (lib.reverseList (builtins.filter isScope walkedStanding.${at}.above)));
+    # Whether what is built of it is what it is by itself (`mainModuleOf`): then only its place, which finds its users, knows the scopes it stands in.
+    byItself = key: let at = lib.last (ancestorsOf key); in !scoped && walked && !(walkedHosts ? ${at}) && walkedStanding ? ${at} && !(underParent walkedStanding.${at});
+    suppliedScopes = if scoped then { } else lib.listToAttrs (map (f: lib.nameValuePair f.key { ${f.kind} = (if builtins.isAttrs f.context.${f.kind} then f.context.${f.kind} else { }) // {
+      denKey = scopeKey f;
+      hasAspect = throw "den: pending hasAspect at ${f.label} while what stands below it is decided; ${(import ./early-binding.nix).instead}";
+    }; }) createdFrames);
     # What the entities of the graph hold is what is declared. What their policies bind is found after their aspects are read.
     unsettled.${wholeScope.scope} = sourceId "unsettled";
     heldIn = lib.genAttrs (builtins.filter (s: s != null) (lib.unique (map (n: n.system or null) (builtins.attrValues allNodes))))
@@ -2395,7 +2466,7 @@ let
     relation =
       related
         {
-          inherit (supplied) suppliers;
+          suppliers = supplied.suppliers // suppliedScopes;
           inherit containment;
           cuts = { };
         }
@@ -2410,7 +2481,7 @@ let
     takenByHost =
       node: class:
       gives ? "provided-${node}"
-      && acceptsUser (hostOf node) nodes.${node}.record.name
+      && acceptsUserIn acceptedStill (hostOf node) nodes.${node}.record.name
       && builtins.elem class (takenAt (hostOf node));
     # content of a class that no build at the node takes stays there, on a key nothing realizes
     sink = class: "den:undelivered:${class}";
@@ -2449,8 +2520,8 @@ let
     beforeEffects = admissionGuarded (claims.guarded (excluded.guarded rowOf projection));
     # entity -> the battery calls excluded there -> the graph without them, and without what the entity's own last reading does not reach
     # `given`: what is cut of what an entity gives its host or is given, which stands at a node of its own
-    cutsBy = { calls ? _: [ ], readAt ? _: null, aspectsAt ? _: [ ], given ? calls, plain ? null }: import ./cuts.nix {
-      inherit lib gen readAt plain;
+    cutsBy = { calls ? _: [ ], readAt ? _: null, aspectsAt ? _: [ ], given ? calls, plain ? null, rootsAt ? _: null }: import ./cuts.nix {
+      inherit lib gen readAt plain rootsAt;
       excluders = {};
       functionsOf = node: item:
         let id = item.eid.id or item.eid;
@@ -2462,6 +2533,9 @@ let
       calls = key: builtins.filter (t: !(t ? declared)) (effects.cutAt key);
       given = effects.cutAt;
       readAt = node: if nodes ? ${node} then effects.readAt node else null;
+      # of what a user gives his host, what is accepted there still
+      rootsAt = node: if !(gives ? ${node}) || accepted.${hostOf gives.${node}} == acceptedStill.${hostOf gives.${node}} then null
+        else lib.genAttrs (map (a: facts.nodeIdOf.${a}) (givenIn acceptedStill gives.${node})) (_: true);
     }).cut beforeEffects;
     # a host that refuses what is brought to it refuses in its own evaluation; no other entity asks
     # A deferred aspect module can return an unregistered policy after the policy door has closed.
@@ -2514,14 +2588,16 @@ let
         instanceIds = builtins.mapAttrs (node: joined node "instanceIds" (m: m.key or "den:refused")) projected.instanceIds;
       };
     claims = import ./claims.nix {
-      inherit lib gen;
+      inherit lib gen who;
+      instanceAt = node: id: let row = rowOf node; of = row.instantiates.${id} or null; in if of == null then null else { of = builtins.head of; given = row.vertices.${id}.formals or { }; };
       facts = factsFound excluded.tree facts;
       inherit (excluded) isGone;
       itemsAt = node: itemsOf projection node (gives.${node} or (parentViews.${node} or node));
       scopeName = node: scopeName (gives.${node} or (parentViews.${node} or node));
     };
-    projection = labelled (
-      excluded.cut (asGraph (
+    projection = labelled (claims.once unjoined);
+    # what stands at each place, before anything asks whether two of it are one: what a user gives his host hangs on this, and that question on what he gives
+    unjoined = readOnce (excluded.cut (asGraph (
         gen.delivery.project {
           handledElements.policy = true;
           selectNodes = v: v.nodes;
@@ -2529,24 +2605,36 @@ let
           instances = relation;
           order = "preorder";
         } asking (fleet // { aspects = excluded.tree; })
-      ))
-    );
+      )));
     # What the fleet delivers and what each entity reaches there is one full read. The view of one entity is a question, so it
     # reads that entity's own reach, in Gen's `membershipGraph` and in the same entity's row of the relation, and opens no other.
     asGraph = p: if landing == null then p else p // { contentGraph = p.membershipGraph; };
-    rowOf = if landing == null then _: relation else node: relation.byNode.${node};
+    # What an entity lists by itself is the same in the graph that found its users, unless a function there waits for one, or a scope above cuts it.
+    listedBefore = key: if sameTree then selected.listBefore key else null;
+    listBefore = key: let p = if nodes ? ${key} && standing ? ${key} then settledPlace key else null; in
+      if p == null || p.listed != null || standing.${key}.cut or [ ] != [ ] || standing.${key}.doubt or [ ] != [ ] then null else { row = rowOf key; graph = unjoined.contentGraph.${key}; };
+    readOnce = p: if !scoped then p else p // { contentGraph = builtins.mapAttrs (node: g: let b = listedBefore node; in if b == null then g else b.graph) p.contentGraph; };
+    rowOf = node: let b = listedBefore node; in if b == null then relation.byNode.${node} else b.row;
     # each delivered module carries where it comes from: Den's spelling `<class>@<aspect>`, with the bound entities of an
     # applied aspect; and a module key where it is one node of the graph, so an evaluation it reaches twice has it once
+    # what meets in one evaluation: by the entity that is built, with everything contained below it
+    evaluationOf =
+      node:
+      let
+        at = gives.${node} or (parentViews.${node} or node);
+        # a scope that a policy opened stands in the entity it was opened at
+        above = ancestorsOf (if allNodes ? ${at} then at else opened.${at}.row or null);
+      in
+      if above == [ ] then node else lib.findFirst (k: builds ? ${k}) (lib.last above) above;
+    # Whether another call of that aspect stands in the same evaluation, listed or brought. Until then nobody asks what it was called with.
+    callsMeet = node: of: callsIn.${evaluationOf node}.${of} or 0 > 1;
+    callsIn = builtins.mapAttrs (_: nodes: builtins.mapAttrs (_: builtins.length) (builtins.groupBy lib.id (lib.concatMap (n: projection.called.${n} or [ ]
+      ++ builtins.filter (of: of != null) (map (x: x.called) (effects.emittedAt n))) nodes))) (builtins.groupBy evaluationOf (lib.unique (builtins.attrNames (removeAttrs projection.nodes (builtins.attrNames parentViews)) ++ keys ++ builtins.attrNames opened)));
     labelled =
       p:
       let
-        # what meets in one evaluation: by the entity that is built, with everything contained below it, and by class
-        evaluationOf =
-          node:
-          let
-            above = ancestorsOf (gives.${node} or (parentViews.${node} or node));
-          in
-          lib.findFirst (k: builds ? ${k}) (lib.last above) above;
+        # of equal calls, each is known by what they share
+        shared = builtins.mapAttrs (_: members: lib.mergeAttrsList (map (n: p.shared.${n}) members)) (builtins.groupBy evaluationOf (builtins.attrNames p.nodes));
         same = builtins.mapAttrs (
           _: members:
           lib.zipAttrsWith (class: ids: claims.sameAmong class (builtins.filter builtins.isString (lib.concatLists ids))) (
@@ -2565,7 +2653,7 @@ let
               let
                 authored = lib.findFirst (c: deliveryClasses.${node}.${c} or c == class) class classNames;
               in
-              lib.zipListsWith (labelModule node authored same.${evaluationOf node}.${class}) entry.elementIds.${class} modules
+              lib.zipListsWith (labelModule node authored same.${evaluationOf node}.${class} shared.${evaluationOf node}) entry.elementIds.${class} modules
             ) entry.classes;
           }
         ) p.nodes;
@@ -2627,15 +2715,17 @@ let
     placedKey = madeKey "place";
     readBy = m: lib.intersectLists attributeNames (builtins.attrNames (lib.functionArgs m));
     labelModule =
-      node: class: same: element: module:
+      node: class: same: shared: element: module:
       let
         id = element.id or element;
-        vertex = relation.vertices.${id} or null;
-        aspect = if vertex == null then id else builtins.head relation.instantiates.${id};
+        vertex = (rowOf node).vertices.${id} or null;
+        aspect = if vertex == null then id else builtins.head (rowOf node).instantiates.${id};
         written = beforeIncludes (gen.aspects.parsePath (excluded.aspectOf aspect));
         source = gives.${node} or (parentViews.${node} or node);
         atAspect = at: if attributeNames == [ ] then (m: m) else readingAt { inherit node source; written.path = written; key = { inherit name; at = ":anon-1${at}"; }; };
-        name = "den:${class}@${same.${element} or element}";
+        call = shared.${id} or null;
+        isShared = call != null && callsMeet node call.of && call.name != null && (vertex == null && builtins.isString element || !(who.isApplied module));
+        name = "den:${class}@${if isShared then call.name else same.${id} or id}";
         bound = lib.mapAttrsToList (k: s: "${k}=${sourceName.${s}}") vertex.formals;
         label = "${class}@${builtins.concatStringsSep "/" written}${
           lib.optionalString (
@@ -2657,9 +2747,10 @@ let
             then
               lib.imap1 (i: relabel (atAspect ":anon-${toString i}") (j: atAspect ":anon-${toString i}:anon-${toString j}") label) (if vertex == null then map serveDefaults module.imports else module.imports)
             else
-              [ (relabel (atAspect "") (j: atAspect ":anon-${toString j}") label module) ];
+              # one definition of a call counts as the one it is where the tree holds it
+              [ (relabel (atAspect (lib.optionalString (call != null) ":anon-1:anon-1")) (j: atAspect ":anon-${toString j}") label module) ];
         }
-        // lib.optionalAttrs (builtins.isString element) {
+        // lib.optionalAttrs (builtins.isString element || call != null) {
           key =
             if attributeNames == [ ] then name
             # what a policy opened is a position of its own. An aspect that a host and its users list is there once, for the first of them
@@ -3062,18 +3153,18 @@ let
     # what an entity's evaluation is made of, as one module: the same realization with the builder left out
     # Under a declared parent kind a host is what stands in the scope of that kind, for only there is that scope known; one that
     # stands nowhere, or below another kind, is what it is by itself. Asking whether there is a module decides none of it
+    underParent = f: (lib.last f.above).kind == kinds.host.parent;
     mainModuleOf = key: {
       imports =
         let
-          named = f: (lib.last f.above).kind == kinds.host.parent;
-          at = if positionOf key != null then [ (positionOf key) ] else builtins.filter named (unplaced.${key} or [ ]);
+          at = if positionOf key != null then [ (positionOf key) ] else builtins.filter underParent (unplaced.${key} or [ ]);
         in
         if scoped || nodes.${key}.kind != "host" || (positionOf key == null && (!walked || kinds.host.parent == null)) || at == [ ] then
           askedFrom key ++ modulesAt key
         else if builtins.length at > 1 then
           throw "den: two scopes deliver ${nodes.${key}.name}: ${lib.concatMapStringsSep " and " (f: (lib.last f.above).label) at}; build it in one of them"
         else
-          views.${key}.askedFrom key ++ views.${key}.modulesAt key;
+          whole.askedFrom key ++ whole.modulesAt key;
     };
     # what stands at an entity, and not what those bring that ask for it from below
     modulesAt =
@@ -3204,7 +3295,6 @@ let
             bare = true;
             # What the scope holds is what its aspects may ask for: an entity, `system`, or a value a policy bound there.
             boundKinds = builtins.filter (n: n != "self" && !(cnf0.moduleArgs ? ${n})) (builtins.attrNames context);
-            transition = false;
             finishedKinds = kinds;
             registries = {};
             classes = classes ++ [{ inherit file; value.${class} = {}; }];
@@ -3267,6 +3357,7 @@ let
         query = import ./membership.nix {
           inherit lib attributeNames;
           inherit (gen) prelude aspects graph;
+          inherit who;
           inherit (graphFacts) references;
           inherit unbound;
           facts = graphFacts // { nodeIdOf = (lib.genAttrs graphFacts.nodes lib.id) // graphFacts.nodeIdOf; };
@@ -3326,7 +3417,7 @@ let
         hint = lib.optional (entity != null && !registered) "What builds an entity everywhere is set at the entity (`instantiate`, `pkgs`)";
         # one that asks from below its entity brings what stands where it asks; the entity holds all there is below who asks from above
         brings = entity == null || builtins.elem entity of.above;
-        whole = (views.${toString entity} or graph).sheetsOf false entity t.class;
+        whole = graph.sheetsOf false entity t.class;
         instead = lib.optional (t ? mainModule) t.mainModule;
         build = modules: if !(classesOf ? ${t.class}) then
           throw "den: ${of.label} builds ${pathOf t.intoAttr} from class `${t.class}`, which nobody declares; declare it in den.classes"
@@ -3341,10 +3432,7 @@ let
       d = a.d // { invoke = args: builtins.seq a.row.served (a.d.invoke args); };
       of = effects.requestOf a // { inherit (nodes.${a.key}) system; };
     }) (builtins.filter (a: of a.row.host) effects.outputRequests);
-    # An entity that a policy placed, or whose policies add something to a user it declares, is known in full by its view: what it was handed, and that user.
-    entitySpecs = if bare then [ ] else if scoped then builtFor (_: true) else
-      builtFor (h: !(views ? ${h})) ++ lib.optionals (builtins.any (h: !(ownViews ? ${h})) (builtins.attrNames views)) (shared.builtFor (h: views ? ${h} && !(ownViews ? ${h})))
-      ++ lib.concatMap (h: views.${h}.builtFor (k: k == h)) (builtins.attrNames ownViews);
+    entitySpecs = if bare then [ ] else whole.builtFor (_: true);
     # What those bring to an entity that ask for it, as it is registered, from below it: it is one build, and theirs is in it.
     askedFrom = key: let asks = builtins.filter (s: s.entity == key && s.brings && s.isOwn) (builtFor (k: k == key)); in
       if asks == [ ] then [ ] else targets.joined {
@@ -3354,7 +3442,7 @@ let
       };
     # The places whose content what is built at an entity holds: those opened below it, and the same of each user it takes from.
     heldBelow = key: builtins.tail (effects.within key) ++ lib.concatMap (n: effects.within gives.${n}) (takenOf key);
-    takenOf = place: lib.optionals (builds ? ${place}) (builtins.filter (n: acceptsUser place nodes.${gives.${n}}.record.name) (givesTo.${place} or [ ]));
+    takenOf = place: lib.optionals (builds ? ${place}) (builtins.filter (n: acceptsUserIn acceptedStill place nodes.${gives.${n}}.record.name) (givesTo.${place} or [ ]));
     givesTo = builtins.groupBy (n: hostOf gives.${n}) (builtins.attrNames gives);
     # What stands at a place, an entity or a scope opened below one, in a class: its own, what policies gave it, and the same of
     # every scope below it as far as the next entity. In the class an entity is built in that is what it is built from.
@@ -3386,7 +3474,7 @@ let
       let s = lib.findFirst (s: s.entity == key) null requests; in if s == null then null else built.${s.about}.${s.id}.config or null;
     placeOf = f: if f.kind == "flake" then "flake" else if f.kind == "flake-system" then "system/${f.name}" else scopeKey f;
     # What a policy of the flake, of a system or of a scope it created has built.
-    scopeSpecs = if !walked then [ ] else let graph = if whole == null then { inherit contentBy sheetsOf; } else whole; in lib.concatMap (f:
+    scopeSpecs = if !walked then [ ] else let graph = whole; in lib.concatMap (f:
       map (d: supportOf ({
         inherit graph d;
         scopes = map (c: { key = scopeKey c; parent = placeOf (lib.last c.above); id = c.context.${c.kind}.id_hash or null; }) createdFrames;
@@ -3440,7 +3528,7 @@ let
       let
         routed = if bare || askedSystems == [ ] then { } else systemOutputs.outputs;
         # an entity has one build, whoever asks for it and wherever it is published
-        builtAt = key: if positionOf key != null then views.${key}.configurationOf key else configurationOf key;
+        builtAt = whole.configurationOf;
         entityClaim = key: path: {
           inherit path; inherit (nodes.${key}) system;
           id = buildId key builds.${key}.class nodes.${key}.system null;
@@ -3469,6 +3557,7 @@ let
     inherit (conditions) cond;
     inherit resolve resolveProjection resolveEntity resolveRun mainModuleOf;
     classes = removeAttrs classesOf [ toHost ];
+    inherit statedClasses;
     # a declaration reads back as its own fields and its name
     attributes = builtins.mapAttrs (
       name: a:

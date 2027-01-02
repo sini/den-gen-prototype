@@ -14,7 +14,7 @@
 }:
 let
   den = config.den;
-  callable = import ./core/callable.nix { inherit lib; };
+  callable = import ./core/callable.nix { inherit lib; who = import ./core/occurrence.nix { inherit lib; gen = roster; }; isContent = n: den.core.statedClasses ? ${n} || den.attributes ? ${n}; };
   reserved = lib.genAttrs (den.reservedKeys or [ ]) (_: true);
 
   # Adapted from `denful/den@614dec5e` `nix/lib/strict.nix`.
@@ -275,13 +275,13 @@ let
           builtins.foldl' (a: b: if rank.${b} > rank.${a} then b else a) (builtins.head set) set;
     };
 
-  # Adapted from `denful/den@614dec5e` `nix/lib/migrations.nix`.
-  # Shared single source of truth read by `entry.nix` for `core`'s `transition` formal.
-  migrations = {
+  # Adapted from `denful/den@9b466200` `nix/lib/migrations.nix`: who still sets the flag of a migration that has ended is told to remove it.
+  migrations = rec {
     removalDate = "2027-01-01";
-    transitionActive =
-      (config.den.internal.transitionDefaults or true)
-      && !(config.den.migrations.user-host-content.acknowledged or false);
+    checkEnded = value:
+      if (config.den.migrations.user-host-content.acknowledged or null) != null then
+        throw "den: den.migrations.user-host-content.acknowledged: the #694 migration ended on ${removalDate}; remove this setting"
+      else value;
   };
 
   # Adapted from `denful/den@614dec5e` `nix/lib/schema.nix`, delegating directly to `gen-schema`
@@ -396,7 +396,6 @@ let
       userAspectsRoot = "den-user-aspects/";
       userAttributesRoot = "den-user-attributes/";
       userAspectsPrefix = host: "${userAspectsRoot}${host.id_hash}/";
-      userAspectsDefaultKey = host: "${userAspectsRoot}default/${host.id_hash}";
       mutualProviderKey = host: "${mutualProviderRoot}${host.id_hash}";
       userAspectsKey =
         host: users: "${userAspectsPrefix host}${builtins.hashString "sha256" (builtins.toJSON users)}";
@@ -438,7 +437,7 @@ let
         else
           lib.unique (builtins.concatLists lists);
 
-      acceptsExplicitly =
+      accepts =
         ctx: host: user:
         let
           accepted = acceptedUsers ctx host;
@@ -464,19 +463,12 @@ let
         host: args:
         "${userAttributesRoot}${host.id_hash}/${builtins.hashString "sha256" (builtins.toJSON args)}";
 
-      mutualProviderDefaultKey = host: "${mutualProviderRoot}default/${host.id_hash}";
-
       inherit
         mutualProviderKey
         userAspectsKey
         acceptedUsers
-        userAspectsDefaultKey
-        acceptsExplicitly
+        accepts
         ;
-
-      accepts =
-        ctx: host: user:
-        host ? id_hash && (ctx ? ${userAspectsDefaultKey host} || acceptsExplicitly ctx host user);
     };
 
   # Adapted from `denful/den@614dec5e` `nix/lib/schema-util.nix`.
@@ -544,9 +536,7 @@ let
         check = v: builtins.isAttrs v || lib.isFunction v || builtins.isList v;
         merge =
           loc: defs:
-          lib.types.deferredModule.merge loc (
-            map (d: if builtins.isList d.value then d // { value = { imports = d.value; }; } else d) defs
-          );
+          (import ./core/reserved-keys.nix { inherit lib; merge = lib; }).classOf (lib.showOption loc) (map (d: d.value) defs);
       };
 
       # Single key-kind dispatch shared by both `check` and `merge` via `nsFreeformAttrsType`
@@ -611,7 +601,7 @@ let
         attrs:
         builtins.any (
           k:
-          (den.classes or { }) ? ${k}
+          den.core.statedClasses ? ${k}
           || (den.attributes or { }) ? ${k}
           || k == "includes"
           || k == "excludes"
@@ -631,7 +621,8 @@ let
         chain: key: sampleVals:
         if reserved ? ${key} then
           reservedType
-        else if (den.classes or { }) ? ${key} then
+        # which classes the aspects themselves declare is read of this very tree
+        else if den.core.statedClasses ? ${key} then
           nsClassModuleType
         else if (den.attributes or { }) ? ${key} then
           nsAttrType key
@@ -783,6 +774,7 @@ let
         "includes"
         "excludes"
         "meta"
+        "classes"
         "provides"
         "_"
         "_module"
@@ -847,6 +839,11 @@ let
                 default = { };
                 description = "Aspect metadata";
               };
+              classes = lib.mkOption {
+                type = lib.types.lazyAttrsOf lib.types.raw;
+                default = { };
+                description = "Classes this aspect declares";
+              };
               provides = lib.mkOption {
                 type = lib.types.lazyAttrsOf childType;
                 default = { };
@@ -868,7 +865,8 @@ let
       # exported providers in internal, raw, and external namespaces, matching Den #352); merges
       # attrset or multi-def aspects through the real `mkNsAspectSubmodule`.
       # A function keeps its arguments and is told apart by where it came in, not by what it holds.
-      named = denChain: f: if builtins.isFunction f then { __functor = _: f; __functionArgs = lib.functionArgs f; name = lib.last denChain; meta = { inherit denChain; __denFul = true; }; } else f;
+      made = path: "ful:${roster.aspects.pathKey path}";
+      named = denChain: f: if builtins.isFunction f then { __fn = f; __functor = _: args: callable.result (made denChain) args (f args); __functionArgs = lib.functionArgs f; name = lib.last denChain; meta = { inherit denChain; __denFul = true; }; } else f;
       mkNsAspectType =
         chain:
         let
@@ -883,7 +881,7 @@ let
             if builtins.length defs == 1 && lib.isFunction (builtins.head defs).value then
               named (chain ++ [ (lib.last loc) ]) (builtins.head defs).value
             else
-              (if builtins.any (d: lib.isFunction d.value) defs then callable.call true (map (d: d.value) defs) { } else lib.id) (
+              (if builtins.any (d: lib.isFunction d.value) defs then callable.call (made (chain ++ [ (lib.last loc) ])) true (map (d: d.value) defs) { } else lib.id) (
                 sub.merge loc (
                   map (d: if lib.isFunction d.value then d // { value = { includes = [ d.value ]; }; } else d) defs
                 )
@@ -1121,7 +1119,7 @@ let
                 && builtins.elem host.class supportedOses
                 && lib.elem className user.classes
                 && home == null
-                && !(acceptance.acceptsExplicitly userCtx host user)
+                && !(acceptance.accepts userCtx host user)
               )
               (
                 policy.provide {

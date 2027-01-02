@@ -2,7 +2,7 @@
 # An exclude of one battery call (`excludes = [ (den.batteries.unfree [ "x" ]) ]`), or of every call of a battery
 # (`[ den.batteries.unfree ]`), by position (an exclude acts below its place).
 #
-# WHAT IT DOES. A call is the battery and its arguments (`meta.denCall`); it has no declared aspect and stands wherever it is
+# WHAT IT DOES. A call is the battery and its arguments (core/occurrence.nix); it has no declared aspect and stands wherever it is
 # written: in a list, in an unnamed part, in a function's result, in what a policy includes. An exclude covers what stands
 # below the place it is written at:
 #   on a host, a home or a user (its own aspect, its declaration), a kind or the root      the entity and all it contains
@@ -30,12 +30,14 @@
   functionsOf ? _: _: [ ],
   # node -> the reading that decided what stands there, or null
   readAt ? _: null,
+  # node -> the ids that stay at its root, or null where all do
+  rootsAt ? _: null,
   # the graph without its refusals: what a neighbour's list keeps is asked of this one, and a refusal stands on the modules
   plain ? null,
 }:
 let
-  inherit (import ./call-cut.nix { inherit lib; inherit (gen.aspects) aspectKey; }) callOf callsIn isCut keyOf enterValue without;
-  identity = x: keyOf [ (x.eid.id or x.eid) (x.oid.id or x.oid) ];
+  inherit (import ./call-cut.nix { inherit lib gen; }) keyOf enterValue without identity listsOf;
+  inherit (import ./occurrence.nix { inherit lib gen; }) covers telling untold untoldOf;
   cutNode =
     node: covered: g:
     let itemAt = g.itemAt or (x: g.items.${x}); in
@@ -44,19 +46,18 @@ let
       enter = cut: item:
         let v = itemAt item; in
         if enterRoot != null then enterRoot cut v
-        else if cut != [ ] && builtins.any (key: isCut cut { declared = key; }) (functionsOf node v) then [ ]
+        else if cut != [ ] && builtins.any (key: covers (telling cut) { of = "aspects:${key}"; }) (functionsOf node v) then [ ]
         else enterValue cut v.entry;
     } g;
 in
 {
-  inherit callOf callsIn isCut;
   cut =
     p:
     let
       read = builtins.mapAttrs (node: _: readAt node) p.contentGraph;
       touched = builtins.mapAttrs (
         node: g:
-        coveredAt node != [ ] || read.${node} != null
+        coveredAt node != [ ] || rootsAt node != null || read.${node} != null
         || excluders != { } && builtins.any (i: builtins.isString i.eid && excluders ? ${i.eid}) (builtins.attrValues g.items)
       ) p.contentGraph;
       # what gen-aspects' walk reached there with all that is excluded
@@ -67,37 +68,19 @@ in
           there = lib.genAttrs (map (k: identity (r.itemAt k)) (gen.graph.expandPreorder { } { inherit (r) roots; key = k: k; edges = k: (r.itemAt k).successors; }).nodes) (_: true);
           stays = builtins.filter (k: there ? ${identity g.items.${k}});
         in g // { roots = stays g.roots; items = lib.genAttrs (stays (builtins.attrNames g.items)) (k: g.items.${k} // { successors = stays g.items.${k}.successors; }); };
-      cutAll = builtins.mapAttrs (node: g: if touched.${node} then (let c = if read.${node} == null then coveredAt node else [ ]; g' = reached node g; in if c == [ ] && excluders == { } then g' else cutNode node c g') else g);
+      cutAll = builtins.mapAttrs (node: g: if touched.${node} then (let c = if read.${node} == null then coveredAt node else [ ]; stay = rootsAt node; g' = let r = reached node g; in if stay == null then r else r // { roots = builtins.filter (k: let i = r.items.${k}; in stay ? ${toString (i.eid.id or i.eid)}) r.roots; }; in if c == [ ] && excluders == { } && stay == null then g' else cutNode node c g') else g);
       graph = cutAll p.contentGraph;
       kept = builtins.mapAttrs (
         _: g: lib.genAttrs (map identity (builtins.attrValues g.items)) (_: true)
       ) (if plain == null then graph else cutAll plain);
-      # the three lists of a class go by position
-      only =
-        node: class: xs:
-        let
-          eids = p.nodes.${node}.elementIds.${class};
-          oids = p.instanceIds.${node}.${class};
-        in
-        lib.concatLists (
-          lib.imap0 (
-            i: x:
-            lib.optional (kept.${node} ? ${identity { eid = builtins.elemAt eids i; oid = builtins.elemAt oids i; }}) x
-          ) xs
-        );
-      at = node: class: xs: if xs == [ ] || !touched.${node} then xs else only node class xs;
     in
-    p
-    // {
+    let
+      lists = listsOf p (node: if touched.${node} then x: kept.${node} ? ${x} else null);
+      refused = node: if !touched.${node} then null else
+        lib.findFirst (c: c != null) null (map (i: untoldOf (lib.concatLists (i.cuts or [ ])) i.entry) (builtins.attrValues graph.${node}.items));
+    in
+    p // lists // {
       contentGraph = graph;
-      instanceIds = builtins.mapAttrs (node: builtins.mapAttrs (at node)) p.instanceIds;
-      nodes = builtins.mapAttrs (
-        node: entry:
-        entry
-        // {
-          classes = builtins.mapAttrs (at node) entry.classes;
-          elementIds = builtins.mapAttrs (at node) entry.elementIds;
-        }
-      ) p.nodes;
+      nodes = builtins.mapAttrs (node: entry: entry // { classes = builtins.mapAttrs (_: map (m: let c = refused node; in if c == null then m else throw (untold c))) entry.classes; }) lists.nodes;
     };
 }

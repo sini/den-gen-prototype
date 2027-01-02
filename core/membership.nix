@@ -35,6 +35,7 @@
 {
   lib,
   prelude,
+  who,
   aspects,
   # the aspects an argument may name; the graph's own facts and projection, and entity -> Gen's relation as it is read for it
   references,
@@ -83,9 +84,12 @@ let
   isWritten =
     ref: builtins.isAttrs ref && (ref ? identityKey || builtins.isList (ref.meta.denChain or null)) || builtins.isAttrs ref && !(aspects.isGuardLeaf ref) && !(ref ? key) && ref ? name && (ref ? meta || unbound != null);
   pathOf = ref: if builtins.isList (ref.meta.denChain or null) then ref.meta.denChain else if ref ? identityKey then [ ref.identity ] else (if ref.meta.aspect-chain or null == null then [ ] else ref.meta.aspect-chain) ++ [ ref.name ];
+  # What a call gives has no declaration of its own; it is known by the call (call-cut.nix).
+  isCall = ref: let o = who.named ref; k = who.declared o; in who.isCall o || k != null && !(ref ? key || ref ? name || facts.nodeIdOf ? ${k});
   resolve =
     door: ref:
-    if !(builtins.isAttrs ref) then
+    if isCall ref then throw "${door}: what a call gives is asked for with `hasAspect` alone"
+    else if !(builtins.isAttrs ref) then
       # an aspect is named by its value, as in Den
       throw "hasAspect: ref must have `name`+`meta` or `__aspectChain` (got ${builtins.typeOf ref})."
     else if isWritten ref then
@@ -105,7 +109,7 @@ let
       if builtins.isAttrs e && builtins.isString key && e ? id_hash then lib.optional (facts.nodeIdOf ? ${key}) facts.nodeIdOf.${key}
       else (rowOf n).instantiates.${i.oid} or [ ]
     )
-    ++ lib.optional (e ? meta.__denEdit) e.meta.__denEdit;
+    ++ lib.optionals (e ? meta.denOf) (let key = who.makerOf (who.of e); in lib.optional (key != null && facts.nodeIdOf ? ${key}) facts.nodeIdOf.${key});
 
   # One node's reading, shared by every question asked of it.
   at = builtins.mapAttrs (
@@ -127,14 +131,20 @@ let
 
   listed = n: builtins.seq (checkSettlement n) (occurrencesAt n);
   policyPath = x:
-    if x.origin ? path then builtins.concatStringsSep "/" x.origin.path
+    if x.origin == null then null
+    else if x.origin ? path then builtins.concatStringsSep "/" x.origin.path
     else if authored.declared ? ${x.origin.key} then authored.render authored.declared.${x.origin.key}
     else x.origin.key;
   matches = ref: key: x:
-    if isWritten ref then policyPath x == builtins.concatStringsSep "/" (pathOf ref)
-    else x.origin.key or null == key;
+    if isCall ref then who.takes [ (who.named ref) ] x.value
+    else if isWritten ref then policyPath x == builtins.concatStringsSep "/" (pathOf ref)
+    else x.origin.key or null == key || x.value ? meta.denOf && who.makerOf (who.of x.value) == key;
   holds =
     settled: node: ref:
+    if isCall ref then
+      builtins.any (n: builtins.any (i: who.takes [ (who.named ref) ] i.entry) (builtins.attrValues projected.contentGraph.${n}.items)
+        || settled && (builtins.any (matches ref null) (occurrencesAt n) || !(checkSettlement n))) nodesOf.${node}
+    else
     let
       key = resolve "den: ${label node}.hasAspect" ref;
       id = facts.nodeIdOf.${contentKey key} or null;
@@ -300,7 +310,7 @@ let
     (treeOf.${node} ++ lib.concatMap (n: map (x:
       let identity = policyPath x;
       in x.value // { inherit identity; identityKey = identity; isNamed = true; }
-    ) (listed n)) nodesOf.${node})));
+    ) (builtins.filter (x: x.origin != null) (listed n))) nodesOf.${node})));
   tree = node: {
     aspects = asked node (settledTree node);
     # the graph is one for every class, so a class the entity has lists the same aspects

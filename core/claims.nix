@@ -10,6 +10,9 @@
 {
   lib,
   gen,
+  who,
+  # node -> an id -> { of; given; } where a function gave it
+  instanceAt,
   facts,
   # node -> its items in delivered order
   itemsAt,
@@ -28,6 +31,39 @@ let
   # party. Of two that are, whether they are one aspect is a question about the whole value, and Den asks it whole: a
   # class nobody reads may be all that tells them apart. The class at hand is asked first; it settles most.
   # `intersectAttrs` keeps the shared values themselves: a selected function is not equal to itself.
+  # An equal call of one aspect is no second thing (core/occurrence.nix): of two that stand at one place the first stays, and has what either has.
+  once =
+    p:
+    let
+      idOf = i: i.eid.id or i.eid;
+      # only a part written in place can be a call, and nothing of one that stands alone is asked
+      named = builtins.mapAttrs (node: g:
+        let
+          at = above: k: let i = g.items.${k}; e = idOf i; s = who.shared above e (if builtins.isString e then instanceAt node e else null) i.entry; in lib.optional (s != null) { key = k; inherit s; };
+          calls = builtins.filter (k: let i = g.items.${k}; e = idOf i; in builtins.isString e && lib.hasInfix "/includes/" e && builtins.isAttrs i.entry && i.entry ? meta.denOf.once) (builtins.attrNames g.items);
+        in
+        lib.listToAttrs (map (x: lib.nameValuePair x.key x.s) (builtins.genericClosure { startSet = lib.concatMap (at null) calls; operator = x: lib.concatMap (at x.s) g.items.${x.key}.successors; }))) p.contentGraph;
+      # What a function gave is written as it is, and may hold what that one's scope gave it. Nobody looks into it here for that: equal ones
+      # that were given for two are told apart, and their modules, where one is asked for, say whether they are one (`labelModule`)
+      nameIn = node: k: let i = p.contentGraph.${node}.items.${k}; s = named.${node}.${k}; in
+        if s.name == null then "itself ${k}" else if i.entry ? id_hash then s.name else builtins.toJSON [ s.name (instanceAt node (i.oid.id or i.oid)).given or { } ];
+      isCall = node: k: who.isListed p.contentGraph.${node}.items.${k}.entry;
+      first = builtins.mapAttrs (node: shared: lib.concatMapAttrs (_: ks: lib.optionalAttrs (builtins.length (builtins.filter (isCall node) ks) > 1) (lib.filterAttrs (k: f: k != f) (lib.concatMapAttrs (_: ks: lib.genAttrs ks (_: builtins.head ks)) (builtins.groupBy (nameIn node) ks))))
+        (builtins.groupBy (k: shared.${k}.of) (builtins.attrNames shared))) named;
+      graph = builtins.mapAttrs (node: g:
+        let
+          at = first.${node}; own = k: at.${k} or k; others = builtins.groupBy (k: at.${k}) (builtins.attrNames at);
+          items = builtins.mapAttrs (k: i: i // { successors = lib.unique (map own (lib.concatMap (k: g.items.${k}.successors) ([ k ] ++ others.${k} or [ ]))); }) (removeAttrs g.items (builtins.attrNames at));
+        in if at == { } then g else g // { inherit items; roots = lib.unique (map own g.roots); }) p.contentGraph;
+      gone = builtins.mapAttrs (node: at: lib.genAttrs (map (k: lists.identity p.contentGraph.${node}.items.${k}) (builtins.attrNames at)) (_: true)) first;
+      lists = import ./call-cut.nix { inherit lib gen; };
+    in
+    p // lists.listsOf p (node: if first.${node} == { } then null else x: !(gone.${node} ? ${x})) // {
+      contentGraph = graph;
+      # node -> id -> what it shares with an equal call, and the aspects that are called there
+      shared = builtins.mapAttrs (node: lib.mapAttrs' (k: lib.nameValuePair (idOf p.contentGraph.${node}.items.${k}))) named;
+      called = builtins.mapAttrs (node: shared: map (k: shared.${k}.of) (builtins.filter (isCall node) (builtins.attrNames (removeAttrs shared (builtins.attrNames first.${node}))))) named;
+    };
   sameAmong =
     class: ids:
     lib.concatMapAttrs (
@@ -71,7 +107,7 @@ let
       }) ids;
       byPath = builtins.groupBy (c: pathKey c.path) claims;
       against = c: lib.findFirst (o: o.place != c.place && !(
-        (metaOf c.id) ? __denEdit && (metaOf o.id) ? __denEdit
+        (metaOf c.id) ? __editAt && (metaOf o.id) ? __editAt
         && valueOf c.id null == valueOf o.id null
       )) null byPath.${pathKey c.path};
       clash = lib.findFirst (c: against c != null) null claims;
@@ -86,7 +122,7 @@ let
       "den: two different aspects claim the identity `${builtins.concatStringsSep "/" clash.path}` in scope ${scopeName node}: ${where clash}, and ${where (against clash)}. Give one of them a different `name`.";
 in
 {
-  inherit sameAmong;
+  inherit sameAmong once;
   guarded =
     p:
     p
