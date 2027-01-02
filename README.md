@@ -37,7 +37,7 @@ reproduced them, and nobody has given this version an independent reading.
 
 - **Den's own test suite:** 2,963 of 4,099 cells pass on Nix, read on 2 January 2027 on this core's code. The code here
   is four small commits after that count.
-- **Size:** about 15,700 lines over all code files of the core and its batteries. That is known to be too much.
+- **Size:** about 15,500 lines over all code files of the core and its batteries. That is known to be too much.
 - **Cost:** with hosts placed by policies, the cost still grows with the number of hosts. A repair is built and being
   merged.
 - **Two real configurations:** a standalone home, exactly as published, and one NixOS host, with small workarounds,
@@ -52,6 +52,8 @@ reproduced them, and nobody has given this version an independent reading.
 - `examples.entry` does not evaluate: a class written in a namespace reads back wrapped.
 - A class that an aspect declares for itself is not known, and nothing says so.
 - An exclude that names the result of a call takes nothing, and nothing says so.
+- An exclude of an aspect does not take its nested aspect when that is named `settings`, nor an edited copy of a nested
+  aspect, and nothing says so.
 - List order is not promised; contents are.
 - `meta.handleWith` is removed and refused by name.
 - The earlier core (`core/den-core.nix`) labels definitions `den:<class>@<path>`, and a functor of a functor passes
