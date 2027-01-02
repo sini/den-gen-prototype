@@ -16,6 +16,8 @@
 }:
 let
   inherit (graph) nodes keys contextOf;
+  inherit (gen) scope;
+  names = builtins.attrNames relation;
   # by name, each name read once
   ordered = lib.concatLists (builtins.attrValues (builtins.groupBy accessor.nameOf keys));
   below = builtins.groupBy (k: nodes.${k}.parent) (builtins.filter (k: nodes.${k}.parent != null) ordered);
@@ -32,6 +34,30 @@ let
   raw =
     name: key: args:
     map (tag key) (accessor.raw key name args);
+  # The positions as a scope graph, containment its one edge, in name order. What a node says, and what it sends up, is one
+  # attribute of that node each: read once, and only where somebody asks it.
+  walk =
+    scope.eval { }
+      (
+        builtins.listToAttrs (
+          lib.concatMap (name: [
+            (lib.nameValuePair "up:${name}" (exposed name))
+            (lib.nameValuePair "said:${name}" (self: key: raw name key null ++ heard name self key))
+          ]) names
+        )
+        // { children = _: _: { }; marks = _: _: [ ]; }
+      )
+      (scope.mkRoots {
+        parentGraph = scope.graph.overlays (
+          map scope.graph.node ordered
+          ++ map (k: scope.graph.edge { from = k; to = nodes.${k}.parent; }) (builtins.filter (k: nodes ? ${toString nodes.${k}.parent}) ordered)
+        );
+      });
+  # what the children of a node sent up, in order
+  heard = name: scope.collectionAttr { } (_: childrenOf) (self: k: self.get k "up:${name}");
+  said = name: self: k: self.get k "said:${name}";
+  # a reader's own values, made with what its module system gives it, and what came up to it
+  base = name: key: args: raw name key args ++ heard name walk key;
   allowed =
     name: key:
     let
@@ -48,28 +74,20 @@ let
     in
     node.kind == "user" && node.parent != null && builtins.any grants (builtins.attrNames local);
   # who sends an attribute to others, found once
-  casting = lib.genAttrs (builtins.attrNames relation) (
-    name: builtins.filter (k: builtins.any (has "broadcast") (requests name k)) ordered
+  casting = lib.genAttrs names (
+    name: scope.collect { } (_: k: lib.optional (builtins.any (has "broadcast") (requests name k)) k) walk
   );
   exposed =
-    name: key:
+    name: self: key:
     let
       sends = builtins.filter (has "expose") (requests name key);
       # what its own children handed it goes on with what it says itself
-      values = exposedValues key name ++ lib.concatMap (exposed name) (childrenOf key);
-      # The positions belong to this settled producer list. Filters keep them, new values do not.
+      values = exposedValues key name ++ heard name self key;
+      # An origin arrives once. The positions belong to this settled producer list: filters keep them, new values do not.
       once =
         xs:
-        let
-          indexed = lib.imap0 (i: x: { inherit i x; }) xs;
-          first = builtins.listToAttrs (
-            lib.concatMap (
-              { i, x }:
-              lib.optional (x ? origin) (lib.nameValuePair x.origin i)
-            ) indexed
-          );
-        in
-        map (v: v.x) (builtins.filter ({ i, x }: !(x ? origin) || first.${x.origin} == i) indexed);
+        map (e: e.x)
+          (gen.graph.expandPreorder { } { roots = lib.imap0 (i: x: { inherit x; key = x.origin or (toString i); }) xs; key = e: e.key; edges = _: [ ]; }).nodes;
       send =
         stages:
         if has "collect" stages || has "collectAll" stages then
@@ -88,10 +106,6 @@ let
       lib.optionals (allowed name key && !(builtins.any (s: builtins.length s == 1) sends)) values
       ++ lib.concatMap (s: served name key (send s)) sends
     );
-  # A lateral read stops at raw source values and their exposed children.
-  base =
-    name: key: args:
-    raw name key args ++ lib.concatMap (exposed name) (childrenOf key);
   apply =
     name: key: initial: stages:
     let
@@ -104,7 +118,8 @@ let
             k: k != key && (kind == "collectAll" || accessor.group k == accessor.group key) && holds s.fn k;
         in
         if kind == "collect" || kind == "collectAll" then
-          xs ++ lib.concatMap (k: base name k null) (builtins.filter accepts ordered)
+          # a lateral read stops at raw source values and their exposed children
+          xs ++ scope.collect { filter = n: accepts n.id; } (said name) walk
         else if kind == "withProvenance" then
           map (
             x:
@@ -149,12 +164,13 @@ let
     in
     if name == p.pipeName then result else map (x: x // { value = checked name where x.value; }) result;
   named = key: name: callsOn name key != [ ];
+  # the nearest scope above that has a pipe on the attribute
   speaker =
     name: key:
     let
       above = nodes.${key}.parent;
     in
-    if above == null then null else if named above name then above else speaker name above;
+    if above == null then null else scope.inherit' { } (n: if named n.id name then n.id else null) walk above;
   read =
     name: key: args:
     let
@@ -197,7 +213,7 @@ let
       plain =
         if runs == [ ] then
           map (tag key) (relation.${name}.${key}.read args)
-          ++ lib.concatMap (exposed name) (childrenOf key)
+          ++ heard name walk key
         else
           lib.concatMap (apply name key initial) runs;
     in

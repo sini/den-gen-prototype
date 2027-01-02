@@ -39,7 +39,7 @@ terminals and outputs. Gen is a set of composable libraries, not a service that 
 
 In this repository the kernel is `core/kernel.nix`, with the other files of `core/` and `batteries/`. It imports the
 Gen hub's libraries and nixpkgs `lib` as arguments. `entry.nix` is the surface a configuration imports. Together the
-code is about 15,000 lines, far over the target above; that is known and not solved. `core/den-core.nix` is the earlier
+code is about 15,700 lines, far over the target above; that is known and not solved. `core/den-core.nix` is the earlier
 prototype core of about 820 lines; its cells are kept.
 
 ## What the core does
@@ -97,12 +97,22 @@ Rules the code keeps: the names of a record's attributes must not need the graph
 - **Home model.** A home-scoped registry user, plus a membership per host.
 - **Shared-role Home Manager content is delivered by receiver inclusion.** v1's occurrence, order and provenance
   are kept, and content is not copied per user.
-- **Instantiation order is a stable layer order.** When several instantiate specs publish the same output path on
-  one system, Den keeps one and warns. An entity's own authored instantiation outranks a policy's re-instantiation of
-  the same entity. Here one application of a policy, reached on several ways, asks once and is built from the outermost place. Of
-  distinct claims the place that holds the others is built, with what they have, and elsewhere the last stands; both warn. That is
-  an interim until such claims are joined (`contested`, core/kernel.nix). What a policy returns without building anything (`instantiate = _: { … }`) is no claim: such
-  fields are put together, and one field given twice is refused.
+- **One target, one build** (core/targets.nix). What `policy.instantiate` asks for is a target, apart from the output it is published at.
+  An entity with the builder and the `pkgs` it was registered with is one target, whoever asks and under however many names; a request with a
+  builder of its own, or for no entity, is its policy's. One policy reached at several places asks once, and is applied in the highest of them.
+  Where its header names what only some of them bind (`job ? null`), it asks for two things.
+  Gen joins what the askers bring and calls the builder once. Who asks for a host from below it, from its job, its user or an isolated scope,
+  brings what stands at his place into that one build, so the host's own output has it too. Who asks from above, or from another host, adds nothing.
+  - Two targets at one output, two hosts as well, are refused by name when that output is read, and never when outputs are listed. Den keeps the last by name.
+  - Where each of them gives a part, each says so at its request: `contributionType = lib.types.lazyAttrsOf lib.types.raw;`, or the type the
+    part has. Gen's types fold the parts. Without it a result is one finished thing, whatever it looks like.
+  - Two systems share one output as `<name>@<system>` only where the requests say their systems.
+  - What builds an entity everywhere is set at the entity. A policy that replaces it builds something else, and needs an `intoAttr` of its own.
+  - A policy that takes its scope whole (`c:`, `args@`) is applied where it stands highest: what its builder reads of a lower scope is not read.
+    Name it in the header, or give the parts a type.
+  - A policy that places an entity and hands over a changed record (`resolve.to "host" { host = h // { … }; }`, and so a home, a user or a kind of
+    your own) says more of that entity: all that stands there reads it, the registry does not. Two policies may change unlike fields; one field with two values is refused where it is read. Other `users` are refused.
+  - A `pkgs` whose package was replaced through `mapAttrs` inside it cannot be told from the entity's own; merge with `//`, or set it at the home.
 - **User-record demand is scope-local and lazy.** A user record's fields are validated in the scope that consumes
   them, with ordinary named errors. Fleet-wide validation is an explicit inspection, run only when asked for.
   - This differs from v1 on purpose: an invalid record no longer refuses outputs that never read the invalid field.
@@ -142,8 +152,8 @@ a class or slot stays dormant until that content is read.
 `core/kernel.nix` implements excludes on a host, a kind or the root, and `hasAspect`. An exclude or a position it does
 not support yet is refused by name. Open items:
 
-- **Cost.** A fleet whose hosts are placed by policies costs more than Den today and grows faster than linearly in the
-  number of hosts. Repair is next.
+- **Cost.** With hosts placed by policies, the cost still grows with the number of hosts. A repair is built and being
+  merged.
 - **Size.** The kernel is far over its target.
 - **Coverage.** It does not pass all of Den's test suite; see the README.
 - **Label spelling** and **functor-of-functor values** are open in the earlier core (`core/den-core.nix`): it labels a

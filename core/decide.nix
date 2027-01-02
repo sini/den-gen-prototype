@@ -39,7 +39,8 @@ let
     mapAttrs
     ;
   P = gen.program;
-  inherit ((gen.algebra.term gen.identity.hashIdentity).term) has not;
+  terms = (gen.algebra.term gen.identity.hashIdentity).term;
+  inherit (terms) has not;
   origins = import ./policy-origin.nix;
   inherit (import ./call-cut.nix { inherit lib; inherit (gen.aspects) aspectKey; }) target callOf isCut without unfound;
   setOf = xs: lib.genAttrs xs (_: true);
@@ -201,7 +202,10 @@ rec {
 
       # what each firing says, by what it may be: brought content, cuts
       firingsOf = s: if s.r == null then [ ] else attrValues s.r.firings;
-      cutsOf = s: concatMap (v: lib.imap0 (i: ref: cutOf ref // { inherit (v) head policy; id = builtins.toJSON [ f.key v.head i ]; }) (v.payload.cut or [ ])) (firingsOf s);
+      # An exclude that a function of an entity below says, or an unnamed policy written there, is for that entity: it cuts nothing here (`aimed`).
+      aimOf = s: id: let l = s.listings.${id} or { }; in if l.x.origin or null != null then { } else removeAttrs (lib.mergeAttrsList (map (p: p.givenTo) l.spots or [ ])) (attrNames f.sources);
+      cutsOf = s: filter (c: aimOf s c.policy == { }) (cutsSaid s);
+      cutsSaid = s: concatMap (v: lib.imap0 (i: ref: cutOf ref // { inherit (v) head policy; id = builtins.toJSON [ f.key v.head i ]; }) (v.payload.cut or [ ])) (firingsOf s);
       own = d: d.ctor == "deliver" && d.payload ? includes && f.receives d;
       effectsOf = s: want: mapAttrs (_: vs: normal (builtins.sort (a: b: a.index < b.index) vs)) (groupBy (v: v.policy) (filter (v: elem (s.flags v.head) want) (firingsOf s)));
       saidBy = s: concatMap (id: map (d: d // { policy = id; }) ((effectsOf (s // { flags = _: "T"; }) surely).${id} or [ ])) (attrNames s.regs);
@@ -226,13 +230,23 @@ rec {
         cuts = at (c: c.ids); calls = lib.filterAttrs (_: ms: ms != [ ]) (mapAttrs (place: ps: map (p: { inherit (p.c) id ref; hits = hitsOf p.c.ref; }) (filter (p: !(p.c.policy && place == "")) ps)) (groupBy (p: p.place) xs)); };
       # every exclude in force, with each place it is said at
       excluding = s: brought: cuts: let spotsOf = id: if aboveIds ? ${id} then [ "" ] else concatMap (x: x.places) ((if elem "U" cuts then s.lows // mapAttrs (i: l: l // { spots = l.spots ++ s.lows.${i}.spots or [ ]; }) s.highs else s.lows).${id}.spots or [ ]); in
-          concatMap (c: let c' = c // { ids = idsOf s c; }; in map (place: { inherit place; c = c'; }) (filter (holds s brought) (spotsOf c.policyOf))) (filter (c: elem (s.flags c.head) cuts) (sayers s))
+          concatMap (c: let c' = c // { ids = idsOf s c; }; in map (place: { inherit place; c = c'; }) (filter (holds s brought) (spotsOf c.policyOf))) (filter (c: elem (if c.would or false then "U" else s.flags c.head) cuts) (sayers s))
             ++ map (c: { place = ""; c = c // { ids = idsOf s c; }; }) (above ++ lib.optionals (elem "U" cuts) (lib.imap0 (i: ref: cutOf ref // { id = builtins.toJSON [ f.key "doubt" i ]; }) f.doubt));
       # a place inside what a policy brings is there only while that is brought
       holds = s: brought: place: all (l: all (x: !(lib.hasPrefix "${x.stand}/includes/" place) || (
         let rest = lib.removePrefix "${x.stand}/includes/" place; m = builtins.match "([0-9]+)/.*" rest; in m == null || elem (s.flags (builtins.elemAt s.parts.${l.x.id} (lib.toInt (head m) - 1))) brought
       )) l.spots) (attrValues s.listings);
-      sayers = s: map (c: c // { policyOf = c.policy; policy = c.ref.__isPolicy or false; }) (cutsOf s);
+      sayers = s: map (c: c // { policyOf = c.policy; policy = c.ref.__isPolicy or false; }) (cutsOf s ++ wouldCut s);
+      # A CUT IS SETTLED unless it rests on a missing name: who says it reads the name as absent, or another who asks for the name would take him away if it
+      # were there. A settled one is obeyed, and what it takes is never fired for want of a name. What one who asks would exclude he is asked himself, with
+      # a throw for the name; where his answer hangs on the name's value, or he brings what may hold a policy, he may take anybody (null).
+      wouldSay = x: let t = builtins.tryEval (let
+          lacks = filter (n: !(given ? ${n})) (attrNames x.pattern.formals); firings = attrValues (bridge null [ (apply (given // lib.genAttrs lacks (n: throw "den: `${n}` is not known yet")) (removeAttrs f.sources [ "self" ] // lib.genAttrs lacks (n: f.sourceOf "${n}/unknown")) x) ]).firings;
+          refs = concatMap (v: v.payload.cut or [ ]) firings; known = all (d: !(d.payload ? refusal) && (!(d.payload ? includes) || isClosed d.payload.includes)) (normal firings);
+        in builtins.seq (builtins.deepSeq (map (ref: (cutOf ref).policy) refs) known) (if known then refs else null)); in if t.success then t.value else null;
+      askers = s: filter (x: !x.pattern.whole && any (n: !(given ? ${n} || (if s.r == null then { } else s.r.supplied.here or { }) ? ${n})) (attrNames x.pattern.formals)) (attrValues s.regs);
+      someUnheard = s: !s.heard && (s.doubted or false || fresh (waits s true s.may) != [ ]);
+      wouldCut = s: if !s.careful || !(someUnheard s) then [ ] else concatMap (x: lib.imap0 (i: ref: cutOf ref // { head = "would:${x.id}"; policy = x.id; id = builtins.toJSON [ f.key "would:${x.id}" i ]; would = true; }) (if x.would == null || aimOf s x.id != { } then [ ] else x.would)) (askers s);
       # an exclude said at the place itself, and so for all of it
       forAll = s: c: aboveIds ? ${c.policyOf} || any (x: elem "" x.places) (s.listings.${c.policyOf}.spots or [ ]);
       # the nodes an exclude names: a policy's own, and where it is none every listing of one that it names
@@ -245,7 +259,7 @@ rec {
       # Everything that fired is first taken to stand, with every exclude it says. Where the reading under those agrees, and each exclude is still
       # said at the same places, all of it is reached from the place's own lists under every cut there can be: that reading is the last one.
       # Else nothing is known, and the two readings close in on what is: one holds what surely stands, one what may.
-      guess = s: pair (s // (if f.doubt == [ ] then { flags = _: "T"; guesses = 2; } else { flags = undecided; guesses = 0; }));
+      guess = s: pair (s // (if f.doubt == [ ] then { flags = _: "T"; guesses = 2; } else { flags = undecided; guesses = 0; doubted = true; }));
       # THE RULE FOR A MISSING NAME: what rests on its absence is final only if nobody who could give it was cut by something that rests on that
       # same absence, however he is listed, held or brought, and whether the name is read as absent or waited for. So while somebody asks for a missing
       # name, nobody is cut away unheard (`careful`). Where that leaves something open, the place is read without the rule, and each open giver is taken
@@ -275,7 +289,7 @@ rec {
           two = f.doubt != [ ] || undecidedIn s != [ ] || s.guesses == 0 && cutsOf s != [ ] && head (cutsNow s) != lib.last (cutsNow s);
           s' = ask s ([ (question s surely (if two then perhaps else surely)) ] ++ lib.optional two (question s perhaps surely));
           low = answer s' 0; high = if two then answer s' 1 else low; lows = listingsIn s low; highs = if two then listingsIn s high else lows;
-          next = s' // { inherit lows highs; rooted = atRoot s; sure = lows; may = highs; listings = s.listings // highs // lows; graph = low; wide = if two then high else null; pairs = s.pairs + 1; waitsSure = stays 0; waitsMay = stays 1; flags = modelOf next; };
+          next = s' // { doubted = false; inherit lows highs; rooted = atRoot s; sure = lows; may = highs; listings = s.listings // highs // lows; graph = low; wide = if two then high else null; pairs = s.pairs + 1; waitsSure = stays 0; waitsMay = stays 1; flags = modelOf next; };
           # What stands above in an aspect that is excluded here does not wait for this place: the place above is asked once more, with that cut.
           here = want: let now = byPlace (excluding s surely want); in { cuts = now.cuts."" or [ ] ++ f.written or [ ]; calls = now.calls."" or [ ]; }; asks = f.upper or null != null && any (x: x.deep or false) late && here perhaps != { cuts = [ ]; calls = [ ]; };
           upperQ = lib.optionals asks (map (want: f.upper // mapAttrs (n: more: f.upper.${n} // lib.optionalAttrs (more != [ ]) { "" = f.upper.${n}."" or [ ] ++ more; }) (here want)) [ perhaps surely ]);
@@ -293,7 +307,7 @@ rec {
           allHeard = !s.careful || !(any asksMissing (attrValues s.regs)) || all (id: s.handed ? ${id} || highs ? ${id}) (attrNames s.listings)
             && (inert (cutsOf s) || bringsClosed s && (listed != null || isClosed f.includes));
         in s' // { kind = "pair"; inherit upperQ; next = if as isCutAway && still && (s.guesses == 0 || founded && allHeard) then (if s.heard || undecidedIn next == [ ] || fresh (waits next true highs) != [ ] then hand next else pair (next // { heard = true; })) else if s.guesses == 0 then pair next else if s.guesses > 1 && agrees then pair (next // { guesses = 1; })
-          else pair (s // { inherit (s') asks from; inherit (next) pairs; flags = undecided; guesses = 0; }); };
+          else pair (s // { inherit (s') asks from; inherit (next) pairs; flags = undecided; guesses = 0; doubted = true; }); };
       # whoever is listed and has not fired
       # What fired above and is only brought here by another is not fired again.
       again = s: id: f.before or { } ? ${id} && !(aboveIds ? ${id}) && !(any (p: elem null p.ways) s.listings.${id}.spots);
@@ -303,7 +317,7 @@ rec {
           nearest = xs: let d = x: s.listings.${x.id}.depth or 0; low = lib.foldl' lib.min 9999 (map d xs); in filter (x: d x == low) xs;
           sure = fresh (waits s false s.sure); open = fresh (waits s true s.may); wholes = filter (x: x.pattern.whole && all (n: x.pattern.formals.${n} || given ? ${n} || end.names ? ${n}) (attrNames x.pattern.formals)) (waits s false s.sure);
           go = xs: more: let r = fire s.r (map (apply (more.names or given) (more.sources or (removeAttrs f.sources [ "self" ]))) xs); in
-            settled (s // { inherit r; was = s.r; regs = s.regs // lib.listToAttrs (map (x: lib.nameValuePair x.id x) xs); handed = s.handed // setOf (map (x: x.id) xs); heard = false; } // removeAttrs more [ "names" "sources" ]);
+            settled (s // { inherit r; was = s.r; regs = s.regs // lib.listToAttrs (map (x: lib.nameValuePair x.id (x // { would = wouldSay x; })) xs); handed = s.handed // setOf (map (x: x.id) xs); heard = false; } // removeAttrs more [ "names" "sources" ]);
           end = endOf s;
         in if sure != [ ] then go (nearest sure) { } else if open != [ ] then go (nearest open) { }
           else if wholes != [ ] then let closed = if s.closing != null then s.closing else s // { inherit end; }; in go wholes { closing = closed; names = given // closed.end.names; sources = removeAttrs f.sources [ "self" ] // closed.end.ids; }
@@ -328,12 +342,18 @@ rec {
             struck = concatMap (c: map (x: fact "struck:${x.id}" (has c.head)) (filter (x: (aboveIds ? ${x.id} || any (p: p.node == null) s.listings.${x.id}.spots or [ ]) && names c x) (attrValues s.regs))) (filter (c: c.policy && forAll s c) (sayers s));
             gone = map (x: { head = "struck:${x.id}"; relata = [ ]; }) (filter (x: !(aboveIds ? ${x.id}) && any (p: p.node == null) s.listings.${x.id}.spots or [ ] && any (c: c.policy && names c x) above) (attrValues s.regs));
             # the same policy of an aspect, as another evaluation holds it: the one listed here hides the one from above
-            hides = concatMap (x: let at = address x.origin; in concatMap (y: lib.optional (at != null && y.id != x.id && address y.origin == at) (fact "struck:${x.id}" ((gen.algebra.term gen.identity.hashIdentity).term.all [ (has "listed:${y.id}") (not (has "struck:${y.id}")) ]))) (filter (y: !(aboveIds ? ${y.id})) (attrValues s.regs))) (filter (x: aboveIds ? ${x.id}) (attrValues s.regs));
+            hides = concatMap (x: let at = address x.origin; in concatMap (y: lib.optional (at != null && y.id != x.id && address y.origin == at) (fact "struck:${x.id}" (terms.all [ (has "listed:${y.id}") (not (has "struck:${y.id}")) ]))) (filter (y: !(aboveIds ? ${y.id})) (attrValues s.regs))) (filter (x: aboveIds ? ${x.id}) (attrValues s.regs));
             facts = concatMap (x: let l = listedIn s x; in lib.optional (l != "F") ({ head = "listed:${x.id}"; relata = [ ]; } // lib.optionalAttrs (l == "U") { when = has "open"; })) (attrValues s.regs);
-            # A name nobody has given is not absent while one who was not heard may be listed: who reads it as optional stays open, and, with one who waits
-            # for it, all do.
-            unheard = if s.heard || fresh (waits s true s.listings) == [ ] then [ ] else map (x: fact "struck:${x.id}" (has "open"))
-              (if s.careful && any asksMissing (attrValues s.regs) then attrValues s.regs else filter (x: any (n: x.pattern.formals.${n} && !(given ? ${n})) (attrNames x.pattern.formals)) (attrValues s.regs));
+            # A name is not known to be there or absent while one who was not heard may be listed: who asks for it stays open, and whom he would take away;
+            # all do where nobody can say whom.
+            # A name is there for sure where one who gives it stands in the place's own lists, and nobody unheard could take him away: an exclude acts by
+            # position, so he who stands inside an aspect reaches only what stands there. One may stand in several places: all that may be count for who is unheard.
+            stoodAt = reading: id: let l = reading.${id} or s.listings.${id} or null; in l == null || any (p: elem "" p.places) l.spots;
+            reached = s.doubted or false || any (x: stoodAt s.highs x.id) (fresh (waits s true s.may));
+            notGiven = x: map (n: fact "struck:${x.id}" (terms.all ([ (has "open") ] ++ map (v: not (has v.head)) (filter (v: !reached && v.ctor == "member" && v.policy != x.id && v.payload ? ${n} && stoodAt s.lows v.policy) (firingsOf s)))))
+              (filter (n: !(given ? ${n})) (attrNames x.pattern.formals));
+            unheard = if !(someUnheard s) then [ ] else map (c: fact c.head (has "open")) (wouldCut s) ++ (if s.careful && !(any (x: x.would == null) (askers s)) then concatMap notGiven (attrValues s.regs) else map (x: fact "struck:${x.id}" (has "open"))
+              (if s.careful then attrValues s.regs else filter (x: any (n: x.pattern.formals.${n} && !(given ? ${n})) (attrNames x.pattern.formals)) (attrValues s.regs)));
             m = P.model { program = P.program [ ] (facts ++ struck ++ gone ++ hides ++ unheard ++ s.r.declarations); prior = null; complete = true; interpretation = [ { atom = "open"; verdict = "undefined"; } ]; };
             answers = mapAttrs (_: v: let a = m.resolve v.head; in if a.flag == "U" then "U" else if a.included then "T" else "F") (lib.listToAttrs (map (v: lib.nameValuePair v.head v) (firingsOf s)));
           in
@@ -433,12 +453,16 @@ rec {
       decided = if refusals != [ ] then throw (head refusals) else if isOpen then throw ring else true;
       open = let failed = filter (d: d.payload ? refusal) (concatMap (x: fired.${x.id}) standing); in if failed != [ ] then (head failed).payload.refusal else decided;
       refused = refusals ++ lib.optional isOpen ring;
-      asked = { question = n: let s = stateWhere (s: n < s.from + length s.asks); in if s == null || n < s.from then null else builtins.elemAt s.asks (n - s.from);
+      # The place as it was closed stands again where one that takes its whole context changed it, and it asks for itself.
+      asked = { question = n: let s = stateWhere (s: n < s.from + length s.asks); at = s: if s == null || n < s.from then null else builtins.elemAt s.asks (n - s.from); in
+          if s != null && n < s.from && s.closing or null != null && n < s.closing.from + length s.closing.asks then at s.closing else at s;
         kids = _: { question = n: if n > 0 then (let s = stateWhere (s: s.kind == "pair" && s.pairs == (n - 1) / 2); in if s == null || s.upperQ == [ ] then null else builtins.elemAt s.upperQ (lib.mod (n - 1) 2)) else if away == [ ] && inside == [ ] then null else asideAsked; kids = _: null; }; };
       stateWhere = is: let go = s: if is s then s else if s.kind == "done" then null else go s.next; in go first;
       # the excludes in force at every one of the policies `ids`, for a scope they open
       excludedBelow = ids: excluded ++ map (c: c.ref) (filter (c: let nodes = idsOf last c; in nodes != [ ] && all (id: aboveIds ? ${id} == false && all (p: !(any (k: elem (asideRead.aspectOf (asideRead.itemAt k)) nodes) (below p.stand))) last.listings.${id}.spots) ids
         || nodeless c.ref && (!c.policy || nodes == [ ]) && all (id: aboveIds ? ${id} == false && all (p: let on = last.graph.items.${p.key}.cuts or [ ]; in on != [ ] && all (any (m: m.id == c.id)) on) last.listings.${id}.spots) ids) inside);
+      # what is excluded for one entity below alone, surely or perhaps
+      aimed = filter (c: c.only != { } && c.flag != "F") (map (c: { inherit (c) ref; only = aimOf last c.policy; flag = last.flags c.head; }) (cutsSaid last));
       excluded = f.cut ++ f.own or [ ] ++ map (c: c.ref) (sureCuts surely);
       below = stand: let
           keys = map (x: x.key) (itemsOf asideRead);

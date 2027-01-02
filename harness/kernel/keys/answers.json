@@ -1,0 +1,1680 @@
+{
+ "called": {
+  "at@h": {
+   "den": "ok-2"
+  },
+  "both-spellings@h": {
+   "den": "n-ok p-ok"
+  },
+  "bracket@h": {
+   "den": "n-ok"
+  },
+  "by-value-called@h": {
+   "den": "n-ok"
+  },
+  "by-value-tree@h": {
+   "den": "n-ok"
+  },
+  "by-value@h": {
+   "den": "h-igloo"
+  },
+  "curried-key@h": {
+   "den": "ok-igloo"
+  },
+  "curried-strings@h": {
+   "den": "x-y"
+  },
+  "curried@h": {
+   "den": "ok-igloo"
+  },
+  "default-beats@h": {
+   "den": "n-ok"
+  },
+  "disabled-beside@h": {
+   "den": "n-ok"
+  },
+  "entity-top@h": {
+   "den": "h-mine"
+  },
+  "entity@h": {
+   "den": "h-mine"
+  },
+  "excluded-two@h": {
+   "den": "own"
+  },
+  "excluded@h": {
+   "den": "own"
+  },
+  "factory-args@h": {
+   "den": "ok"
+  },
+  "factory-top@h": {
+   "den": "ok"
+  },
+  "factory-two@h": {
+   "core": "a-ok b-ok",
+   "den": "refused"
+  },
+  "fewer-top@h": {
+   "den": ""
+  },
+  "fn-and-set-top@h": {
+   "den": "n-ok s"
+  },
+  "fn-and-set@h": {
+   "den": "n-ok s"
+  },
+  "forced@h": {
+   "den": "n-ok"
+  },
+  "from-fn-uncalled@h": {
+   "den": "h-igloo"
+  },
+  "from-fn-uncalled@t": {
+   "den": "own"
+  },
+  "from-fn@h": {
+   "den": "n-igloo"
+  },
+  "from-fn@t": {
+   "den": "own"
+  },
+  "from-policy-uncalled@h": {
+   "den": "h-igloo"
+  },
+  "from-policy@h": {
+   "den": "n-igloo"
+  },
+  "ful-from-den-uncalled@h": {
+   "den": "h-igloo"
+  },
+  "ful-from-den@h": {
+   "den": "n-ok"
+  },
+  "ful-if@h": {
+   "den": "n-ok"
+  },
+  "ful-into-uncalled@h": {
+   "den": "h-igloo"
+  },
+  "ful-into@h": {
+   "den": "n-p"
+  },
+  "ful-is@one": {
+   "den": {
+    "args": {
+     "name": false
+    },
+    "isF": true
+   }
+  },
+  "ful-is@two": {
+   "den": {
+    "args": {},
+    "isF": true
+   }
+  },
+  "ful-two-uncalled@h": {
+   "den": "g-igloo h-igloo"
+  },
+  "ful-two@h": {
+   "den": "b-ok n-ok"
+  },
+  "ful-uncalled@h": {
+   "den": "h-igloo"
+  },
+  "ful@h": {
+   "den": "n-k n-p n-t"
+  },
+  "functor@h": {
+   "den": "ok"
+  },
+  "guarded-if@h": {
+   "den": "n-ok"
+  },
+  "has@h": {
+   "den": "h-igloo has-true"
+  },
+  "host-excludes@h": {
+   "den": "own"
+  },
+  "is-two@args": {
+   "den": {}
+  },
+  "is-two@isF": {
+   "den": true
+  },
+  "is@args": {
+   "den": {
+    "args": {
+     "name": true
+    },
+    "isF": true
+   }
+  },
+  "is@key": {
+   "den": {
+    "args": {
+     "name": false
+    },
+    "isF": true
+   }
+  },
+  "is@n": {
+   "den": "make"
+  },
+  "is@prov": {
+   "den": {
+    "args": {
+     "name": false
+    },
+    "isF": true
+   }
+  },
+  "is@top": {
+   "core": {
+    "args": {
+     "name": false
+    },
+    "isF": true
+   },
+   "den": {
+    "args": {},
+    "isF": true
+   }
+  },
+  "is@ty": {
+   "den": "set"
+  },
+  "key-deep@h": {
+   "den": "n-ok"
+  },
+  "key@h": {
+   "den": "n-ok"
+  },
+  "merged@h": {
+   "den": "n-ok"
+  },
+  "more-open-key@h": {
+   "den": "ok"
+  },
+  "more-open@h": {
+   "den": "ok"
+  },
+  "optional-given@h": {
+   "den": "ok"
+  },
+  "optional-top@h": {
+   "den": "dflt"
+  },
+  "optional@h": {
+   "den": "dflt"
+  },
+  "parent-forced@h": {
+   "den": "n-ok"
+  },
+  "prov-as-own@h": {
+   "den": "n-ok"
+  },
+  "prov-config@h": {
+   "den": "n-ok"
+  },
+  "prov-deep@h": {
+   "den": "n-ok"
+  },
+  "prov-same-twice@h": {
+   "den": "n-x n-x"
+  },
+  "prov-short@h": {
+   "den": "n-ok"
+  },
+  "prov-two-calls@h": {
+   "den": "n-x n-y"
+  },
+  "prov@h": {
+   "den": "n-ok"
+  },
+  "renamed@h": {
+   "den": "h-igloo"
+  },
+  "result-assigned@h": {
+   "den": "n-ok"
+  },
+  "result@key": {
+   "den": {
+    "homeManager": {
+     "marks": [
+      "n-z"
+     ]
+    },
+    "nixos": {
+     "marks": [
+      "n-z"
+     ]
+    }
+   }
+  },
+  "result@prov": {
+   "den": {
+    "homeManager": {
+     "marks": [
+      "n-z"
+     ]
+    },
+    "nixos": {
+     "marks": [
+      "n-z"
+     ]
+    }
+   }
+  },
+  "schema-called@h": {
+   "den": "n-ok"
+  },
+  "schema-excludes@h": {
+   "den": "own"
+  },
+  "schema@h": {
+   "den": "h-igloo"
+  },
+  "top-two-calls@h": {
+   "core": "n-x n-y",
+   "den": "n-x"
+  },
+  "top@h": {
+   "den": "n-ok"
+  },
+  "two-defs-both-names@h": {
+   "den": "a-ok b-z"
+  },
+  "two-defs-key@h": {
+   "core": "b-ok n-ok",
+   "den": "refused"
+  },
+  "two-defs-other-names@h": {
+   "den": "n-ok"
+  },
+  "two-defs-top@h": {
+   "den": "b-ok n-ok"
+  },
+  "two-defs@h": {
+   "den": "b-ok n-ok"
+  },
+  "uncalled-and-called@h": {
+   "den": "h-igloo h-mine"
+  },
+  "uncalled-key@h": {
+   "den": "h-igloo"
+  },
+  "uncalled-top@h": {
+   "den": "h-igloo"
+  },
+  "uncalled-two@h": {
+   "den": "g-igloo h-igloo"
+  },
+  "uncalled-user@h": {
+   "den": "u-tux"
+  },
+  "uncalled-user@t": {
+   "den": "own u-tux"
+  },
+  "uncalled-wait@h": {
+   "den": "own"
+  },
+  "uncalled@h": {
+   "den": "h-igloo"
+  },
+  "when-aspect@h": {
+   "den": "h-igloo"
+  },
+  "when-include@h": {
+   "den": "h-igloo"
+  },
+  "when-list@h": {
+   "core": "h-igloo",
+   "den": "refused"
+  },
+  "when-prov@h": {
+   "den": "h-igloo"
+  }
+ },
+ "called-beside": {
+  "apply-lib@call": {
+   "den": true
+  },
+  "apply-lib@toF": {
+   "den": {
+    "homeManager": {
+     "marks": [
+      "n-q"
+     ]
+    },
+    "nixos": {
+     "marks": [
+      "n-q"
+     ]
+    }
+   }
+  },
+  "arg-unread@h": {
+   "den": "ok"
+  },
+  "aspects-if@h": {
+   "den": "n-ok"
+  },
+  "b-functor-aspect@h": {
+   "den": "h-igloo"
+  },
+  "b-functor-fn@h": {
+   "den": "h-igloo"
+  },
+  "b-functor-has@h": {
+   "den": "h-igloo"
+  },
+  "b-functor-list@h": {
+   "den": "h-igloo"
+  },
+  "b-functor-part@h": {
+   "den": "h-igloo"
+  },
+  "b-other-unread-body@h": {
+   "den": "n-ok"
+  },
+  "binder-returns-prov@h": {
+   "den": "h-igloo"
+  },
+  "copy-renamed-called@h": {
+   "den": "h-mine"
+  },
+  "copy-renamed-fn@h": {
+   "den": "h-igloo"
+  },
+  "copy-renamed-prov@h": {
+   "den": "h-igloo"
+  },
+  "ext-from-den@h": {
+   "den": "n-ok"
+  },
+  "ext-two-prov@h": {
+   "den": "b-ok n-ok"
+  },
+  "ext-two-uncalled@h": {
+   "den": "g-igloo h-igloo"
+  },
+  "ext-two@h": {
+   "den": "b-ok n-ok"
+  },
+  "ext@h": {
+   "den": "n-ok n-p"
+  },
+  "fn-returns-prov@h": {
+   "den": "h-igloo"
+  },
+  "fn-returns-uncalled@h": {
+   "den": "h-igloo"
+  },
+  "ful-fn-and-set@h": {
+   "den": "n-ok s"
+  },
+  "ful-forced@h": {
+   "den": "n-ok"
+  },
+  "ful-two-excluded@h": {
+   "den": "own"
+  },
+  "ful-two-has@h": {
+   "den": "g-igloo h-igloo has-true"
+  },
+  "ful-two-prov@h": {
+   "core": "g-igloo g-mine h-igloo h-mine",
+   "den": "g-igloo h-igloo"
+  },
+  "in-if@h": {
+   "den": "h-igloo"
+  },
+  "in-list-called@h": {
+   "den": "h-mine"
+  },
+  "in-list@h": {
+   "den": "h-igloo"
+  },
+  "lists-order@h": {
+   "den": "h-igloo z"
+  },
+  "named-result@h": {
+   "den": "x y"
+  },
+  "nested-part@h": {
+   "core": "h-igloo h-mine",
+   "den": "h-igloo"
+  },
+  "policy-copy@h": {
+   "den": "h-igloo"
+  },
+  "policy-excludes@h": {
+   "den": "own"
+  },
+  "policy-fn-returns-prov@h": {
+   "den": "h-igloo"
+  },
+  "policy-gives-called@h": {
+   "den": "n-igloo"
+  },
+  "policy-returns-prov@h": {
+   "den": "h-igloo"
+  },
+  "positional-battery@h": {
+   "den": "b-x"
+  },
+  "positional-beside@h": {
+   "den": "n-y p-x"
+  },
+  "positional-bracket@h": {
+   "den": "p-x"
+  },
+  "positional-curried@h": {
+   "den": "x-y"
+  },
+  "positional-ful@h": {
+   "den": "p-x"
+  },
+  "positional-key@h": {
+   "den": "n-y p-x"
+  },
+  "positional-then-host@h": {
+   "den": "x-igloo"
+  },
+  "positional-top@h": {
+   "den": "p-x"
+  },
+  "prov-class-arg-entity@h": {
+   "den": "igloo"
+  },
+  "resolve-called@direct": {
+   "den": 0
+  },
+  "self-made@h": {
+   "den": "n0 n1 n2"
+  },
+  "to-users-called@h": {
+   "den": ""
+  },
+  "to-users-called@t": {
+   "den": "own p-mine p-tux"
+  },
+  "to-users@h": {
+   "den": ""
+  },
+  "to-users@t": {
+   "den": "own p-tux"
+  },
+  "top-class-arg-entity@h": {
+   "den": "mine"
+  },
+  "top-class-arg@h": {
+   "den": "igloo-3"
+  },
+  "top-deep-part@h": {
+   "den": "igloo-3"
+  },
+  "top-deep-ref@h": {
+   "den": "igloo-3"
+  },
+  "top-deep@h": {
+   "den": "igloo-3"
+  },
+  "top-extra-closed@h": {
+   "den": "n-ok"
+  },
+  "top-nested-args@h": {
+   "den": "z-3"
+  },
+  "top-no-formals@h": {
+   "core": "a-ok n-ok",
+   "den": "a-none n-ok"
+  },
+  "top-optional-scope@h": {
+   "den": "igloo-3"
+  },
+  "top-partly-closed@h": {
+   "den": "igloo"
+  },
+  "top-partly-extra@h": {
+   "den": "igloo-0"
+  },
+  "top-partly-nearer@h": {
+   "den": "mine-tux"
+  },
+  "top-partly-optional@h": {
+   "den": "igloo-3"
+  },
+  "top-partly@h": {
+   "den": "igloo-3"
+  },
+  "top-static-deep@h": {
+   "den": "igloo-3 s3"
+  },
+  "tree-merge@h": {
+   "den": "n-ok"
+  },
+  "two-partly@h": {
+   "den": "igloo-3 s3"
+  },
+  "two-static-class@h": {
+   "den": "igloo-3 s3"
+  },
+  "with-class-fn@h": {
+   "den": "ok-igloo"
+  }
+ },
+ "meetings": {
+  "changed-bundle@host": {
+   "den": "b-plain"
+  },
+  "changed-bundle@tux": {
+   "den": "own"
+  },
+  "changed-called@host": {
+   "den": "c-plain"
+  },
+  "changed-called@tux": {
+   "den": "own"
+  },
+  "changed-reserved@host": {
+   "den": "i"
+  },
+  "changed-reserved@tux": {
+   "den": "own"
+  },
+  "changed-root@host": {
+   "den": "r3-plain"
+  },
+  "changed-root@tux": {
+   "den": "own"
+  },
+  "changed-waits@host": {
+   "den": "w-plain"
+  },
+  "cut-called@host": {
+   "den": "i m-z"
+  },
+  "cut-called@tux": {
+   "den": "m-z own"
+  },
+  "cut-host-listed@host": {
+   "den": "i m-tux"
+  },
+  "cut-plain@host": {
+   "den": "i"
+  },
+  "cut-root@host": {
+   "den": "i m-tux"
+  },
+  "cut-uncalled@host": {
+   "den": "i m-tux"
+  },
+  "fleet-bundle@host": {
+   "den": "b-new"
+  },
+  "fleet-bundle@tux": {
+   "den": "own"
+  },
+  "fleet-called@host": {
+   "den": "c-new"
+  },
+  "fleet-called@tux": {
+   "den": "own"
+  },
+  "fleet-reserved@host": {
+   "den": "i"
+  },
+  "fleet-reserved@tux": {
+   "den": "own"
+  },
+  "fleet-root@host": {
+   "den": "r3-new"
+  },
+  "fleet-root@tux": {
+   "den": "own"
+  },
+  "fleet-waits@host": {
+   "den": "w-new"
+  },
+  "plain-bundle@host": {
+   "den": "b-plain"
+  },
+  "plain-bundle@tux": {
+   "den": "own"
+  },
+  "plain-called@host": {
+   "den": "c-plain"
+  },
+  "plain-called@tux": {
+   "den": "own"
+  },
+  "plain-reserved@host": {
+   "den": "i"
+  },
+  "plain-reserved@tux": {
+   "den": "own"
+  },
+  "plain-root@host": {
+   "den": "r3-plain"
+  },
+  "plain-root@tux": {
+   "den": "own"
+  },
+  "plain-waits@host": {
+   "den": "w-plain"
+  },
+  "policy-list-before@host": {
+   "den": "q z"
+  },
+  "policy-list-if@host": {
+   "den": "q"
+  },
+  "set-changed@host": {
+   "den": "p5"
+  },
+  "set-changed@tux": {
+   "den": "own"
+  },
+  "set-fleet@host": {
+   "den": "p7"
+  },
+  "set-fleet@tux": {
+   "den": "own"
+  },
+  "set-other-field@host": {
+   "den": "p5"
+  },
+  "set-other-field@tux": {
+   "den": "own"
+  },
+  "set-own-changed@host": {
+   "den": "5"
+  },
+  "set-own-fleet@host": {
+   "den": "7"
+  },
+  "set-plain@host": {
+   "den": "p5"
+  },
+  "set-plain@tux": {
+   "den": "own"
+  }
+ },
+ "mixed": {
+  "mixed-content-self@host": {
+   "den": "1"
+  },
+  "mixed-content-unread@host": {
+   "den": "c"
+  },
+  "mixed-deep@d": {
+   "den": 1
+  },
+  "mixed-deep@host": {
+   "den": "i"
+  },
+  "mixed-exclude@host": {
+   "den": "i"
+  },
+  "mixed-has@host": {
+   "den": "sb true"
+  },
+  "mixed-include@host": {
+   "den": "sb"
+  },
+  "mixed-itself@d": {
+   "den": 1
+  },
+  "mixed-itself@host": {
+   "den": "i"
+  },
+  "mixed-module-unread@host": {
+   "den": "a"
+  },
+  "mixed-read@d": {
+   "den": 1
+  },
+  "mixed-read@host": {
+   "den": ""
+  },
+  "mixed-reserved@host": {
+   "den": "i sb"
+  },
+  "mixed-two@d": {
+   "den": 1
+  },
+  "mixed-two@host": {
+   "den": "i"
+  },
+  "reserved-aspect-exclude@host": {
+   "den": "i kb"
+  },
+  "set-mixed-class-set@host": {
+   "den": "opt"
+  },
+  "set-mixed-class@host": {
+   "den": "opt"
+  }
+ },
+ "provided": {
+  "all-children@host": {
+   "den": "x y"
+  },
+  "all-values@host": {
+   "den": "x y z"
+  },
+  "bundle-provides@host": {
+   "den": "z"
+  },
+  "bundle@host": {
+   "den": "z"
+  },
+  "child-exclude@host": {
+   "den": "i y"
+  },
+  "child-has@host": {
+   "den": "true x"
+  },
+  "child-include@host": {
+   "den": "x"
+  },
+  "class-child@u": {
+   "den": [
+    "__functor",
+    "nixos",
+    "x"
+   ]
+  },
+  "copy-merge@host": {
+   "den": "w x"
+  },
+  "copy-provides@host": {
+   "den": "x"
+  },
+  "copy-short@host": {
+   "den": "x"
+  },
+  "copy@host": {
+   "den": "a x"
+  },
+  "copy@u": {
+   "den": [
+    "__functor",
+    "x",
+    "y"
+   ]
+  },
+  "deep@u": {
+   "den": [
+    "__functor",
+    "x"
+   ]
+  },
+  "edit@host": {
+   "den": "e"
+  },
+  "factory-child@host": {
+   "den": "x-q"
+  },
+  "factory-child@u": {
+   "den": [
+    "__functor",
+    "x"
+   ]
+  },
+  "fn-child@host": {
+   "den": "x-q"
+  },
+  "fn-child@u": {
+   "den": [
+    "__functor",
+    "x"
+   ]
+  },
+  "fn-includes@host": {
+   "den": "a z"
+  },
+  "inline-exclude@host": {
+   "den": "i z"
+  },
+  "lambda-includes@host": {
+   "den": "z"
+  },
+  "lambda-twice-inline@host": {
+   "den": "w"
+  },
+  "lambda-twice@host": {
+   "den": "z"
+  },
+  "names@n": {
+   "den": 3
+  },
+  "names@p": {
+   "den": [
+    "__functor",
+    "x",
+    "y"
+   ]
+  },
+  "names@u": {
+   "den": [
+    "__functor",
+    "x",
+    "y"
+   ]
+  },
+  "none@u": {
+   "den": [
+    "__functor"
+   ]
+  },
+  "prov-deep@u": {
+   "den": [
+    "__functor",
+    "x"
+   ]
+  },
+  "prov-deep@w": {
+   "den": [
+    "__functor",
+    "x"
+   ]
+  },
+  "to-users-copied@tux": {
+   "den": "own q"
+  },
+  "to-users@tux": {
+   "den": "own q"
+  },
+  "values-unread@n": {
+   "den": 2
+  }
+ },
+ "reserved": {
+  "asked-throw@asked": {
+   "den": true
+  },
+  "asked-throw@host": {
+   "den": "a"
+  },
+  "asked-throw@tux": {
+   "den": "own q"
+  },
+  "attr-late@host": {
+   "den": ""
+  },
+  "attribute@host": {
+   "den": ""
+  },
+  "attribute@v": {
+   "den": [
+    1
+   ]
+  },
+  "battery-aspect@v": {
+   "den": true
+  },
+  "callable-kept@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "class@host": {
+   "den": ""
+  },
+  "class@v": {
+   "den": {
+    "marks": [
+     "q"
+    ]
+   }
+  },
+  "classy@host": {
+   "den": "a"
+  },
+  "classy@n": {
+   "den": [
+    "includes",
+    "nixos"
+   ]
+  },
+  "classy@v": {
+   "den": [
+    "no"
+   ]
+  },
+  "cond-none@has": {
+   "den": true
+  },
+  "cond-none@n": {
+   "den": true
+  },
+  "cond@v": {
+   "den": {
+    "y": 2
+   }
+  },
+  "copy@host": {
+   "den": "a"
+  },
+  "copy@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "default-asp@host": {
+   "den": "d"
+  },
+  "default-asp@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "default@v": {
+   "den": {
+    "y": 2
+   }
+  },
+  "drv@host": {
+   "den": "a"
+  },
+  "drv@v": {
+   "den": "q"
+  },
+  "edit@host": {
+   "den": "a"
+  },
+  "excluded-throw@host": {
+   "den": ""
+  },
+  "excluded@host": {
+   "den": ""
+  },
+  "excludes@host": {
+   "den": ""
+  },
+  "fn-and-set@host": {
+   "den": "a-igloo"
+  },
+  "fn-and-set@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "fn-in@args": {
+   "den": {
+    "host": false
+   }
+  },
+  "fn-in@host": {
+   "den": "a"
+  },
+  "fn-in@v": {
+   "den": 2
+  },
+  "fn@args": {
+   "den": {
+    "name": false
+   }
+  },
+  "fn@host": {
+   "den": "a"
+  },
+  "fn@v": {
+   "den": "f-z"
+  },
+  "forced@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "ful-bundle@host": {
+   "den": "b"
+  },
+  "ful-nested-two@x": {
+   "den": 1
+  },
+  "ful-nested-two@y": {
+   "den": 2
+  },
+  "ful-prov-two@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "ful-same@a": {
+   "den": 1
+  },
+  "ful-same@b": {
+   "den": 1
+  },
+  "ful-same@p": {
+   "den": 1
+  },
+  "ful-same@q": {
+   "den": 1
+  },
+  "ful-two@host": {
+   "den": "a"
+  },
+  "ful-two@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "ful@host": {
+   "den": "a"
+  },
+  "ful@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "has@host": {
+   "den": "a true x"
+  },
+  "host-key@host": {
+   "den": "r"
+  },
+  "in-fn-deep@host": {
+   "den": "p"
+  },
+  "in-fn-throw@host": {
+   "den": "p"
+  },
+  "in-fn-throw@tux": {
+   "den": "own"
+  },
+  "in-fn@host": {
+   "den": "p"
+  },
+  "in-list-throw@host": {
+   "den": "p"
+  },
+  "in-list-throw@tux": {
+   "den": "own"
+  },
+  "in-list@host": {
+   "den": "p"
+  },
+  "in-policy-throw@host": {
+   "den": "p"
+  },
+  "in-policy-throw@tux": {
+   "den": "own"
+  },
+  "in-policy@host": {
+   "den": "p"
+  },
+  "includes@host": {
+   "den": "q"
+  },
+  "includes@v": {
+   "den": 1
+  },
+  "inner-if@v": {
+   "den": {
+    "x": {
+     "_type": "if",
+     "condition": true,
+     "content": 1
+    }
+   }
+  },
+  "is-aspect@host": {
+   "den": ""
+  },
+  "is-aspect@n": {
+   "den": "a"
+  },
+  "is-reserved@r": {
+   "den": []
+  },
+  "list@host": {
+   "den": "a"
+  },
+  "list@v": {
+   "den": [
+    1,
+    2
+   ]
+  },
+  "merge@v": {
+   "den": {
+    "y": 2
+   }
+  },
+  "module-fn-none@has": {
+   "den": false
+  },
+  "module-fn-none@host": {
+   "den": "m"
+  },
+  "module-fn@host": {
+   "den": "m"
+  },
+  "module-fn@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "module@host": {
+   "den": "a"
+  },
+  "module@n": {
+   "den": [
+    "config",
+    "options"
+   ]
+  },
+  "named-k-prov@host": {
+   "den": "kk"
+  },
+  "named-k@host": {
+   "den": "kk"
+  },
+  "named-k@n": {
+   "den": "k"
+  },
+  "nested-opt-two@f": {
+   "den": 1
+  },
+  "nested-opt-two@g": {
+   "den": 2
+  },
+  "nested-prov-two@x": {
+   "den": 1
+  },
+  "nested-prov-two@y": {
+   "den": 2
+  },
+  "nested-throw@host": {
+   "den": "p"
+  },
+  "nested-two-same@x": {
+   "den": 2
+  },
+  "nested-two@host": {
+   "den": "b"
+  },
+  "nested-two@x": {
+   "den": 1
+  },
+  "nested-two@y": {
+   "den": 2
+  },
+  "nested@has": {
+   "den": false
+  },
+  "nested@host": {
+   "den": "b"
+  },
+  "nested@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "nixos@host": {
+   "den": ""
+  },
+  "nixos@v": {
+   "den": {
+    "marks": [
+     "q"
+    ]
+   }
+  },
+  "null@host": {
+   "den": "a"
+  },
+  "null@v": {
+   "den": null
+  },
+  "opts@d": {
+   "den": 1
+  },
+  "opts@g": {
+   "den": [
+    "h"
+   ]
+  },
+  "opts@host": {
+   "den": "a"
+  },
+  "opts@n": {
+   "den": [
+    "f",
+    "g"
+   ]
+  },
+  "order@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "prov-deep-two@x": {
+   "den": {
+    "y": 2
+   }
+  },
+  "prov-nested-two@x": {
+   "den": 1
+  },
+  "prov-nested-two@y": {
+   "den": 2
+  },
+  "prov-short-two@x": {
+   "den": {
+    "y": 2
+   }
+  },
+  "prov-two@x": {
+   "den": {
+    "y": 2
+   }
+  },
+  "prov@host": {
+   "den": "b"
+  },
+  "prov@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "prov@w": {
+   "den": {
+    "x": 1
+   }
+  },
+  "provides@tux": {
+   "den": "own q"
+  },
+  "read-in-class@host": {
+   "den": "v"
+  },
+  "read-in-key@v": {
+   "den": "v"
+  },
+  "read-key-set@host": {
+   "den": "1"
+  },
+  "recipe@host": {
+   "den": "5"
+  },
+  "scalar@host": {
+   "den": "a"
+  },
+  "scalar@v": {
+   "den": "s"
+  },
+  "schema@host": {
+   "den": "s"
+  },
+  "set@has": {
+   "den": true
+  },
+  "set@host": {
+   "den": "a"
+  },
+  "set@n": {
+   "den": false
+  },
+  "set@not": {
+   "den": false
+  },
+  "set@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "settings-aspect@host": {
+   "den": "sb"
+  },
+  "settings-attribute@host": {
+   "den": "v"
+  },
+  "settings-class@host": {
+   "den": "i"
+  },
+  "settings-deep-two@host": {
+   "den": "c d"
+  },
+  "settings-deep@host": {
+   "den": "c s"
+  },
+  "settings-empty@host": {
+   "den": "a"
+  },
+  "settings-excluded@host": {
+   "den": "i"
+  },
+  "settings-fn@host": {
+   "den": "s-igloo"
+  },
+  "settings-if-aspect@host": {
+   "den": "s"
+  },
+  "settings-if@host": {
+   "den": "a"
+  },
+  "settings-if@v": {
+   "den": 2
+  },
+  "settings-in-fn@host": {
+   "den": "f"
+  },
+  "settings-itself@host": {
+   "den": "s"
+  },
+  "settings-module@host": {
+   "den": "a"
+  },
+  "settings-module@v": {
+   "den": 3
+  },
+  "settings-option-in-class-name@host": {
+   "den": "a"
+  },
+  "settings-option-in-class-name@v": {
+   "den": "b"
+  },
+  "settings-own-type-alone@host": {
+   "den": "5"
+  },
+  "settings-own-type-reserved@host": {
+   "den": "5"
+  },
+  "settings-own-type@host": {
+   "den": "5"
+  },
+  "settings-provided-deep@host": {
+   "den": "s"
+  },
+  "settings-provided@host": {
+   "den": "s"
+  },
+  "settings-reserved-nested@host": {
+   "den": "sb"
+  },
+  "settings-root@host": {
+   "den": "b s"
+  },
+  "settings-scalar@has": {
+   "den": false
+  },
+  "settings-scalar@host": {
+   "den": "a"
+  },
+  "settings-scalar@v": {
+   "den": "dark"
+  },
+  "settings-two@f": {
+   "den": 1
+  },
+  "settings-two@g": {
+   "den": 2
+  },
+  "settings-two@host": {
+   "den": "a"
+  },
+  "settings-unread@host": {
+   "den": "a"
+  },
+  "several@host": {
+   "den": "a"
+  },
+  "several@v": {
+   "den": [
+    1,
+    2,
+    3
+   ]
+  },
+  "strict@host": {
+   "den": "a"
+  },
+  "strict@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "structural-class@v": {
+   "den": true
+  },
+  "structural-in-class@host": {
+   "den": "ok"
+  },
+  "structural-in-schema@host": {
+   "den": "b"
+  },
+  "structural-set@refused": {
+   "den": true
+  },
+  "structural-walk@v": {
+   "den": [
+    "b",
+    "c",
+    "p"
+   ]
+  },
+  "structural@den": {
+   "den": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  "structural@not": {
+   "den": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  "three-deep-lists@x": {
+   "den": [
+    1,
+    2
+   ]
+  },
+  "three-deep@x": {
+   "den": 2
+  },
+  "throw-names@m": {
+   "den": "a"
+  },
+  "throw-names@n": {
+   "den": true
+  },
+  "throw-sibling@host": {
+   "den": "a p"
+  },
+  "throw-sibling@tux": {
+   "den": "own"
+  },
+  "throw-two@host": {
+   "den": "a"
+  },
+  "throw@host": {
+   "den": "a"
+  },
+  "throw@tux": {
+   "den": "own"
+  },
+  "top-fn@has": {
+   "den": false
+  },
+  "top-fn@host": {
+   "den": "a-igloo"
+  },
+  "two-lists@v": {
+   "den": [
+    2
+   ]
+  },
+  "two-rev@host": {
+   "den": "a"
+  },
+  "two-rev@v": {
+   "den": {
+    "x": 1
+   }
+  },
+  "two-same@v": {
+   "den": {
+    "x": 2
+   }
+  },
+  "two-three@v": {
+   "den": {
+    "w": 4
+   }
+  },
+  "two@host": {
+   "den": "a"
+  },
+  "two@v": {
+   "den": {
+    "y": 2
+   }
+  },
+  "typed@host": {
+   "den": "a"
+  },
+  "typed@v": {
+   "den": "str"
+  },
+  "undeclared-settings@host": {
+   "den": "a"
+  }
+ },
+ "settings": {
+  "apply@host": {
+   "core": "{\"e\":30}",
+   "den": "refused"
+  },
+  "coerced@host": {
+   "core": "{\"e\":\"3\"}",
+   "den": "refused"
+  },
+  "default@host": {
+   "core": "{\"port\":80}",
+   "den": "refused"
+  },
+  "deferred@host": {
+   "core": "[\"imports\"]",
+   "den": "refused"
+  },
+  "either@host": {
+   "core": "{\"e\":3}",
+   "den": "refused"
+  },
+  "force@host": {
+   "core": "{\"a\":3}",
+   "den": "refused"
+  },
+  "freeform@host": {
+   "core": "{\"a\":1,\"z\":3}",
+   "den": "refused"
+  },
+  "function@host": {
+   "core": "{\"a\":5,\"b\":6}",
+   "den": "refused"
+  },
+  "if-@host": {
+   "core": "{\"a\":1,\"b\":2}",
+   "den": "refused"
+  },
+  "imports@host": {
+   "core": "{\"a\":4}",
+   "den": "refused"
+  },
+  "lists@host": {
+   "core": "{\"l\":[\"a\",\"b\"]}",
+   "den": "refused"
+  },
+  "merge-lists@host": {
+   "core": "{\"l\":[1,2,3]}",
+   "den": "refused"
+  },
+  "module-over@host": {
+   "core": "{\"port\":83}",
+   "den": "refused"
+  },
+  "module@host": {
+   "core": "{\"port\":82}",
+   "den": "refused"
+  },
+  "nested@host": {
+   "core": "{\"web\":{\"b\":2,\"deep\":{\"a\":9}}}",
+   "den": "refused"
+  },
+  "none@host": {
+   "core": "{\"port\":80}",
+   "den": "refused"
+  },
+  "nullor@host": {
+   "core": "{\"e\":null}",
+   "den": "refused"
+  },
+  "package@host": {
+   "core": "{\"e\":{\"a\":[1],\"b\":{\"c\":\"x\"}}}",
+   "den": "refused"
+  },
+  "read-only@host": {
+   "core": "{\"e\":1}",
+   "den": "refused"
+  },
+  "renamed@host": {
+   "core": "7",
+   "den": "refused"
+  },
+  "submodule@host": {
+   "core": "{\"s\":{\"x\":{\"n\":1},\"y\":{\"n\":2}}}",
+   "den": "refused"
+  },
+  "two-attrs@host": {
+   "core": "{\"e\":{\"x\":[1,2],\"y\":[3]}}",
+   "den": "refused"
+  },
+  "two-forced@host": {
+   "core": "{\"e\":1}",
+   "den": "refused"
+  },
+  "two-foreign@host": {
+   "core": "{\"e\":3}",
+   "den": "refused"
+  },
+  "two-lines@host": {
+   "core": "{\"l\":\"a\\nb\"}",
+   "den": "refused"
+  },
+  "two-submodule@host": {
+   "core": "{\"e\":{\"m\":[2,1],\"n\":4}}",
+   "den": "refused"
+  },
+  "typed@host": {
+   "core": "{\"port\":81}",
+   "den": "refused"
+  }
+ }
+}

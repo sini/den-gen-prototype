@@ -6,6 +6,8 @@
   gen,
   # the declared aspects as read back, the declared classes and attributes
   aspects,
+  # the same as a configuration reads them
+  read,
   classes,
   attributes,
   # what a battery's own arguments supply (batteries/default.nix): `inputs`, `withSystem`, `policy`, `den`
@@ -36,7 +38,7 @@ let
       lib.mapAttrs' (n: lib.nameValuePair (nameOf n)) v;
   added = map (d: d // { value = renamed d.value; }) definitions;
   prefix = nameOf "";
-  own = lib.mapAttrs' (n: lib.nameValuePair (lib.removePrefix prefix n)) (
+  own = lib.mapAttrs' (n: _: lib.nameValuePair (lib.removePrefix prefix n) read.${n}) (
     lib.filterAttrs (
       n: _:
       lib.hasPrefix prefix n

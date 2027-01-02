@@ -41,8 +41,8 @@ let
       expr = let d = den kernel {
         hosts = { igloo.settings.web.port = 81; iceberg = { }; };
         aspects = np.mkMerge [
-          { web.settings.port = np.mkOption { type = np.types.int; default = 80; }; igloo.includes = [ "web" ]; iceberg.includes = [ "web" ]; }
-          { web.settings.tls = np.mkOption { type = np.types.bool; default = true; };
+          { web."den:settings".port = np.mkOption { type = np.types.int; default = 80; }; igloo.includes = [ "web" ]; iceberg.includes = [ "web" ]; }
+          { web."den:settings".tls = np.mkOption { type = np.types.bool; default = true; };
             web.nixos = { host, ... }: { marks = [ "${toString (host.settings.web.port or 0)}-${np.boolToString (host.settings.web.tls or false)}" ]; }; }
         ];
       }; in map (n: let r = builtins.tryEval (builtins.deepSeq (config d n).marks (config d n).marks); in if r.success then r.value else "refused") [ "igloo" "iceberg" ];
@@ -345,7 +345,7 @@ in
 cells kernelPath
 // {
   arm-forward = arm "forward" "{ config._module.freeformType = lib.types.lazyAttrsOf lib.types.unspecified; }" "{ config.label = lib.mkForce \"none\"; config._module.freeformType = lib.types.lazyAttrsOf lib.types.unspecified; }";
-  arm-settings = arm "settings" "settings = lib.toList (if v.settings or null == null then [ ] else v.settings);" "settings = lib.take 1 (lib.toList (if v.settings or null == null then [ ] else v.settings));";
+  arm-settings = arm "settings" "settings = lib.toList (if v.\"den:settings\" or null == null then [ ] else v.\"den:settings\");" "settings = lib.take 1 (lib.toList (if v.\"den:settings\" or null == null then [ ] else v.\"den:settings\"));";
   arm-instance = arm "instance" "++ lib.optional (statesAspects n)" "++ lib.optional (false && statesAspects n)";
   arm-nested-user = arm "nested-user" "    ++ nested\n" "";
   arm-provided-attribute = arm "provided-attribute" "lib.genAttrs keys (key: reach.\${key}.members)" "lib.genAttrs keys rootsOf";

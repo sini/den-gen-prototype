@@ -204,6 +204,8 @@ in
   authored = import ./kernel/authored.nix { inherit h; };
   policyContent = import ./kernel/policy-content.nix { inherit h; };
   same = import ./kernel/same.nix { inherit h; };
+  # functions a configuration calls, and keys it reserves
+  keys = import ./kernel/keys.nix { inherit h; };
   # the fixture in Den's own text, through the entry point
   entry = import ./kernel/entry.nix { inherit h; };
   # policy effects: the Den #868 declarations, scopes, positions and outputs

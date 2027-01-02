@@ -254,8 +254,8 @@ in
     })) [ [ "flake" ] [ "flake" "flake-system" ] [ "flake-system" "host" ] [ "flake" "flake-system" "host" "user" ] ];
     expected = lib.genList (_: { s = [ "igloo" ]; }) 4;
   };
-  # Distinct requests for one output. Where one place holds the others the output is built there, with what they have; elsewhere the last
-  # stands, as in Den, by the names of the places and not by the order of a list. Both warn. No output beside it is touched.
+  # Distinct requests for one output: each gives one finished thing, and two are refused by name where the output is read (Den keeps the last by the names of the places). One policy at two places is one request with what both hold, built in the
+  # higher, unless its header names what only one of them binds. No output beside it is touched.
   claimedTwice = {
     expr = map (body: claims (a@{ q, p, ... }: {
       imports = [ (body a) ];
@@ -284,17 +284,15 @@ in
     ];
     expected =
       let all = [ "host" "job" "zone" ]; in
-      lib.genList (_: { free = all; s = all; }) 6
-      ++ lib.genList (_: { free = all; s = [ "zone" ]; }) 2
-      ++ [ { free = all; s = [ "user" ]; } (lib.genAttrs [ "free" "s" ] (_: [ "host" "job" "user" "zone" ])) ];
+      lib.genList (_: { free = all; s = "refused"; }) 4 ++ lib.genList (_: { free = all; s = all; }) 2 ++ [ { free = all; s = "refused"; } ]
+      ++ [ { free = all; s = [ "job" "zone" ]; } { free = all; s = "refused"; } { free = [ "host" "job" "user" "zone" ]; s = "refused"; } ];
   };
-  # What a policy returns without taking anything of what is built is no claim to build: its fields stand beside those of others and of
-  # what is built there, whatever the order, and one field given twice is refused where it is read. What it is made with says which
-  # it is, by its header; no value is read for that.
+  # What a policy returns is one finished thing, whatever it is made with: two are refused (Den keeps the last). Where each says by its type
+  # that it gives a part, they stand beside each other whatever the order, and one field given twice is refused where it is read.
   returned = {
     expr = map (body: claims (a@{ q, p, ... }: { imports = [ (body a) ]; den.schema.host.includes = [ q.one q.other ]; })) (
       let
-        gives = p: v: p.instantiate (sheetAt [ "sheets" "s" ] // { instantiate = _: v; });
+        gives = p: v: p.instantiate (sheetAt [ "sheets" "s" ] // { contributionType = lib.types.lazyAttrsOf lib.types.raw; instantiate = _: v; });
         builds = p: v: p.instantiate (sheetAt [ "sheets" "s" ] // { instantiate = { modules, ... }: v; });
         two = one: other: { p, ... }: { den.policies.one = { host, ... }: [ (one p) ]; den.policies.other = { host, ... }: [ (other p) ]; };
         a = p: gives p { a = 1; };
@@ -307,13 +305,13 @@ in
         (two b (p: builds p { a = 1; }))
         (two (p: gives p { a = 1; b = 2; }) b)
         (two a (p: gives p { b = throw "a field nobody asked for"; }))
-        # of two that build the last stands, whatever the fields they come to
+        # two that say nothing of it, whatever the fields they come to
         (two (p: builds p { a = 1; }) (p: builds p { b = 2; }))
       ]
     );
-    expected = lib.genList (_: { s = { a = 1; b = 2; }; }) 4 ++ [ { s = { a = 1; b = "refused"; }; } { s = { a = 1; b = "refused"; }; } { s.b = 2; } ];
+    expected = lib.genList (_: { s = { a = 1; b = 2; }; }) 2 ++ lib.genList (_: { s = "refused"; }) 2 ++ [ { s = { a = 1; b = "refused"; }; } { s = { a = 1; b = "refused"; }; } { s = "refused"; } ];
   };
-  # with an entity's own output fields are put together too; of a policy that builds there instead, the policy's stands, as in Den
+  # an entity's own output is a finished thing as well: nothing else stands there, and no other builder takes its place
   returnedHost = {
     expr = map (spec: let f = flake ({ q, p, ... }: {
       den.aspects.igloo = part "igloo";
@@ -327,7 +325,7 @@ in
         (host: host // { instantiate = args: { extra = 1; }; })
       ]
     );
-    expected = [ { marks = [ "igloo" ]; extra = 1; } { marks = [ ]; extra = 1; } { marks = [ "igloo" ]; extra = null; } ];
+    expected = [ "refused" "refused" "refused" ];
   };
   # the output is the whole path, a segment at a time, with the system it is given where several share it
   claimedPath = {
@@ -344,7 +342,7 @@ in
       # what one policy asks for at each place by another name is not one output
       ({ q, p, ... }: { den.default.includes = [ q.each ]; den.aspects.igloo = say "igloo"; den.aspects.tux = say "tux"; den.policies.each = c: [ (sheet p (c.user.name or c.host.name)) ]; })
     ];
-    expected = [ { a.b = [ ]; "a.b" = [ ]; } { "s@aarch64-linux" = [ "berg" ]; "s@${x}" = [ "igloo" ]; } { "s-${x}" = 0; } { igloo = [ "igloo" ]; tux = [ "tux" ]; } ];
+    expected = [ { a.b = [ ]; "a.b" = "refused"; } { "s@aarch64-linux" = [ "berg" ]; "s@${x}" = "refused"; } { "s-${x}" = 0; } { igloo = [ "igloo" ]; tux = [ "tux" ]; } ];
   };
   # a user's policy that cannot be read hides no other output from who lists them
   unread = {

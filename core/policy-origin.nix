@@ -77,6 +77,8 @@ rec {
       origin = path ref;
       wraps = v: path v == origin && (origin != null || ref == v) || (let w = wrapped v; in w != null && wraps w);
     in origin != null && origin == x.origin or null || x ? value && wraps (builtins.head x.value);
+  # the declaration a policy is, or is a copy of by Den's `strict`, `when` or `for`; null where neither is known
+  registration = v: let o = path v; w = wrapped v; in if o != null then o else if w != null then registration w else null;
   # Whether a function that names no argument can read what it is given. `x:` can, and `{ ... }@x:`; `{ ... }:` cannot, and `_:` says it
   # does not. Only its pattern is looked at.
   readsScope =

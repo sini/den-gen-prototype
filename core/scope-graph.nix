@@ -139,7 +139,7 @@ let
     let
       here = invoke f;
       f = frame // {
-        inherit (here) fired direct pending bound settledHere gives graph isRead excluded excludedBelow doubtful asks aside held lists regs unmet;
+        inherit (here) fired direct pending bound settledHere gives graph isRead excluded aimed excludedBelow doubtful asks aside held lists regs unmet;
         # what it hands on, beside what it was handed itself
         opened = { inherit (here) before; };
         children = childrenOf f;
@@ -190,6 +190,11 @@ let
               if v.hasAspect ref && !(elem (aspectOf ref) gone) && f.survives.${n} ref then true
               else throw "den: pending hasAspect at ${frame.label} for an aspect that is excluded above it; ${early.instead}");
           };
+          # The record each of them hands over. An entity of a registry is joined with it where it stands (`saidAt`, kernel.nix); of any other kind this
+          # is all there is, so what two of them say is joined here.
+          handed = map (o: { by = "policy `${o.d.support.policy}`"; record = o.d.payload.bindings.${frame.kind} or { }; }) xs;
+          told = if length xs < 2 || kinds.${frame.kind}.registry != null || !(frame.context.${frame.kind} or null ? id_hash) then frame.context
+            else frame.context // { ${frame.kind} = frame.context.${frame.kind} // import ./handed.nix { inherit lib; } { } frame.label handed; };
           agree = builtins.tryEval (builtins.all (o: record o == record (head xs)) (builtins.tail xs));
           check = if builtins.length creators < 2 || (agree.success && agree.value) then true
             else throw "den: two different records for ${frame.label} from ${lib.concatStringsSep ", " (map describe xs)}";
@@ -199,10 +204,11 @@ let
             inherit check ask;
             # what is excluded everywhere it was made, and above
             inherit cut;
-            context = if gone == [ ] then frame.context else mapAttrs asked frame.context;
+            context = if gone == [ ] then told else mapAttrs asked told;
             # and what may be, for all that is known
             doubt = f.doubtful;
             supports = builtins.seq check (map (o: o.d.support) xs);
+            inherit handed;
             includes = concatMap (o: o.d.payload.scopeIncludes or [ ]) xs;
           }
         ));

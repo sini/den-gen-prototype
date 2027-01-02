@@ -456,6 +456,7 @@ let
             default = options.den.default.definitionsWithLocations;
             classes = [ {file="<den outputs>"; value=lib.genAttrs defaults.outputs (_: {});} ] ++ options.den.classes.definitionsWithLocations;
             attributes = map coerceAttrDef options.den.attributes.definitionsWithLocations;
+            inherit (config.den) reservedKeys;
           };
 
         in
@@ -555,6 +556,12 @@ let
             default = rawCollector lib "default" (core.aspects."den:default" or { });
             classes = rawCollector lib "classes" core.classes;
             attributes = rawCollector lib "attributes" core.attributes;
+            reservedKeys = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ ];
+              example = [ "settings" "tags" ];
+              description = "Aspect keys kept for whoever reads the aspect: each reads back as it is written, is delivered nowhere, and is no nested aspect.";
+            };
 
             # Provenance: adapted from `denful/den@614dec5e4a8633adbc248d909e771a4c097b2380` `modules/removed-stages.nix`.
             stages = lib.mkOption {
@@ -691,6 +698,11 @@ let
                   # introspection helpers and `policyTypes` over `core/policy-api.nix`'s own
                   # `api.registry.type` (zero second policy type).
                   aspects = (baseLib.aspects or { }) // {
+                    fx.keyClassification = {
+                      inherit (core) isStructuralKey;
+                      # no set can answer for every key that begins with `__`, and half an answer would be a silent one
+                      structuralKeysSet = throw "den: `keyClassification.structuralKeysSet` was removed: every key that begins with `__` is structural, and a set cannot say so. Write `isStructuralKey k` for `structuralKeysSet ? k`";
+                    };
                     resolve =
                       class: aspect:
                       if

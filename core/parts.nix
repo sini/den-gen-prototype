@@ -14,6 +14,8 @@
   facts,
   # a tree -> its facts, where parts are added
   factsOf,
+  # the keys an aspect declares: none of them holds an aspect, and what is in them is not looked at
+  declared ? [ ],
 }@args:
 let
   inherit (gen.aspects) isGuardLeaf pathKey;
@@ -27,7 +29,7 @@ let
       [ ]
     else
       lib.concatMap (p: if isAspect p && isPart p then [ p ] ++ partsIn p else [ ]) v.includes
-      ++ lib.concatMap partsIn (builtins.filter isAspect (builtins.attrValues (removeAttrs v [ "includes" ])));
+      ++ lib.concatMap partsIn (builtins.filter isAspect (builtins.attrValues (removeAttrs v ([ "includes" ] ++ declared))));
   # part -> what it provides: { part; to; name; value; }, and what stands in that
   lift =
     part:

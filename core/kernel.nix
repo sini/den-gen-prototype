@@ -22,6 +22,7 @@
 #   default       den.default
 #   classes       den.classes
 #   attributes    den.attributes, `{ description; type; from; }` each (core/attributes.nix)
+#   reservedKeys  den.reservedKeys
 #   transition    whether every host accepts what its users write for it, until Den's removal date (Den #694)
 #   predicates    den.predicates, for `den.users.<name>.hosts`; `quietPredicates` silences the warning for an inline function
 #   bare          an entity has what it says itself and nothing its kind or the configuration gives every entity (`resolve`)
@@ -41,6 +42,7 @@
   default ? [ ],
   classes ? [ ],
   attributes ? [ ],
+  reservedKeys ? [ ],
   batteries ? [ ],
   policiesDecl ? { },
   policyValues ? { },
@@ -518,12 +520,18 @@ let
       in
       if askedTogether == { } || !(reach ? ${key}) || found == [ ] then null
       else "den: ${label key} reaches an aspect that asks for `${builtins.concatStringsSep "` and `" f.pair}` (${excluded.aspectOf f.id}), neither the other's parent: every pair of them is not supported yet; ask for one and read the other from its parent";
-    # in a view a host stands below the scopes it was created in
+    # What the policies that place an entity at `f` say of it beside the registry (core/handed.nix), and what is included for it there.
+    saidAt = f: n:
+      let
+        inherit (registry) hosts homes;
+        known = { host = hosts.${n.system}.${n.name} or { }; home = homes.${n.system}.${n.name} or { }; user = hosts.${n.system}.${f.context.host.name or ""}.users.${n.name} or { }; }.${n.kind};
+        record = n.record // import ./handed.nix { inherit lib; } known f.label (f.handed or [ ]);
+      in record // lib.optionalAttrs (f.includes != [ ]) { includes = record.includes or [ ] ++ f.includes; };
+    # in a view a host or a home stands below the scopes it was created in
     stands = n:
-      if n.kind == "host" && regional n.key then
+      if builtins.elem n.kind [ "host" "home" ] && regional n.key then
         let f = selected.hosts.${n.key}; in
-        n // { parent = scopeAbove f; }
-        // lib.optionalAttrs (f.includes != [ ]) { record = n.record // { includes = n.record.includes or [ ] ++ f.includes; }; }
+        n // { parent = scopeAbove f; record = saidAt f n; }
       else n;
     regional = k: scoped && selected.hosts ? ${k};
     declaredId = key: gen.identity.hashIdentity "den-entity" [ "coordinate" ] (_: key);
@@ -549,7 +557,7 @@ let
       else base // {
         inherit frame;
         position = if existing == null then frame.key else declaredId key;
-        record = base.record // { includes = (base.record.includes or []) ++ frame.includes; };
+        record = if existing == null then base.record // { includes = (base.record.includes or []) ++ frame.includes; } else saidAt frame base;
       };
     granted = if !scoped then [] else lib.concatMap (k:
       map (grant k) (builtins.filter (f: f.kind == "user") selected.hosts.${k}.children)
@@ -596,6 +604,13 @@ let
       k: realizeOf k nodes.${k}.coordinate nodes.${k}.record
     );
     realizedKeys = builtins.filter (k: builds ? ${k}) keys;
+    # What builds an entity, as a policy is handed it: it says whose it is. That stands in the value, so it is gone where the value is replaced;
+    # what somebody merged into it is told by where its fields are written. Which fields there are the record says, and nothing else is asked.
+    marked = key: record: builtins.mapAttrs (f: v:
+      let
+        written = x: builtins.mapAttrs (n: _: builtins.unsafeGetAttrPos n x) x;
+        self = (if f == "pkgs" || builtins.isAttrs v then v else { __functor = _: v; }) // { __denOrigin = x: if written x == written self then key else null; };
+      in self) (builtins.intersectAttrs { instantiate = null; pkgs = null; } record);
     ancestorsOf = key: if key == null then [ ] else [ key ] ++ ancestorsOf allNodes.${key}.parent;
     sourceId = key: nodes.${key}.position or (gen.identity.hashIdentity "den-entity" [ "coordinate" ] (_: key));
 
@@ -603,6 +618,7 @@ let
     catalog = import ./batteries.nix {
       inherit lib gen;
       inherit (fleet) aspects;
+      read = readBack;
       classes = classesOf;
       attributes = attributesDeclared;
       args = batteryArgs;
@@ -636,6 +652,21 @@ let
     # an entity is realized also when nothing gives it content of its class
     // lib.genAttrs' classNames (c: lib.nameValuePair (anchor c) { ${c}.imports = [ ]; });
     conditional = import ./conditional.nix { inherit lib; };
+    callable = import ./callable.nix { inherit lib; };
+    reservation = import ./reserved-keys.nix { inherit lib; inherit (gen) merge; };
+    # `den.reservedKeys`. What an aspect is made of cannot be reserved, as in Den. In a function's result nobody can read one, and it goes
+    reservedNames = builtins.attrNames reserved;
+    # Without a reservation `settings` is a name as any other. What is written there and holds no aspect, or declares options, is data, which
+    # Gen takes at a declared key alone: it stands for whoever reads it, outside the tree
+    free = !(reserved ? settings || classesOf ? settings || attributesDeclared ? settings);
+    aspectsOf = reservation.aspectsOf { isContent = n: classesOf ? ${n} || attributesDeclared ? ${n} || n == "includes" || n == "provides" || n == "_"; inherit isStructuralKey; };
+    # one that is also a class or an attribute stays what it is, and the tree holds nothing under it
+    withheld = builtins.filter (n: classesOf ? ${n} || attributesDeclared ? ${n}) reservedNames;
+    reserved = removeAttrs (lib.genAttrs reservedKeys (_: reservation.facet)) (builtins.attrNames structure);
+    # the keys an aspect is made of, whoever declares them: Gen, its module engine, its loader, and the core
+    structure = ownFacets // lib.genAttrs (gen.aspects.structuralKeys ++ M.engineOptionNames.submodule ++ M.engineOptionNames.freeformSubmodule ++ [ "provides" "_" "lambdas" toHost ]) (_: null);
+    # as in Den, what begins with `__` is somebody's mark on an aspect and no key of it
+    isStructuralKey = k: lib.hasPrefix "__" k || structure ? ${k} || reserved ? ${k};
     # whether a condition may ask for a name that not every scope has
     isKind = n: kinds ? ${n} || builtins.elem n scopeKinds || n == "system" || n == "self";
     elements = import ./policy-elements.nix {
@@ -646,6 +677,64 @@ let
       cnf = cnf0;
       inherit (import ./effects.nix) policy;
     };
+    # what a host takes from its users: { users; } their own content, null for every user's; { provides; } their `provides`
+    ownFacets = {
+      "den:settings" = settings.facet;
+      admits = {
+        category = "facet";
+        option = M.mkOption {
+          type = M.types.submodule {
+            options = {
+              default = classOption "Receiver default" (M.types.nullOr (lib.types.enum [ "allow" "deny" ])) null;
+              allow = classOption "Allowed origins" (M.types.listOf M.types.raw) [];
+              deny = classOption "Denied origins" (M.types.listOf M.types.raw) [];
+            };
+          };
+          default = {};
+        };
+      };
+      # who may exclude the policies this entity registers. An exclude of a policy by anyone else is refused by name today,
+      # whatever this says (core/excludes.nix)
+      policyEnforcement = {
+        category = "facet";
+        option = M.mkOption {
+          type = M.types.nullOr (lib.types.enum [ "strict" "per-policy" "lenient" ]);
+          default = null;
+        };
+      };
+      policies = {
+        category = "facet";
+        option = removeAttrs (import ./policy-api.nix { inherit lib; }).registry [ "apply" ];
+      };
+      # classes of this entity delivered as another class of its own: { fromClass; intoClass; intoPath; }
+      "den:forwards" = {
+        category = "facet";
+        option = M.mkOption {
+          type = M.types.listOf M.types.raw;
+          default = [ ];
+        };
+      };
+      "den:accepts" = {
+        category = "facet";
+        option = M.mkOption {
+          type = M.types.listOf M.types.raw;
+          default = [ ];
+        };
+      };
+      "den:cuts" = {
+        category = "facet";
+        option = M.mkOption { type = M.types.listOf M.types.raw; default = [ ]; };
+      };
+      excludes = {
+        category = "facet";
+        option = M.mkOption {
+          type = M.types.listOf M.types.raw;
+          default = [ ];
+          apply = builtins.filter (ref: !(builtins.isList ref && ref == [ ]));
+          description = "aspects taken out of everything below the entity this aspect configures";
+        };
+      };
+    };
     cnf0 = {
       elementSemantics.policy = { };
       nodeKinds = coordinates;
@@ -653,70 +742,12 @@ let
         lib.genAttrs classNames (_: {
           category = "class";
         })
-        # what a host takes from its users: { users; } their own content, null for every user's; { provides; } their `provides`
-        // {
-          settings = settings.facet;
-          admits = {
-            category = "facet";
-            option = M.mkOption {
-              type = M.types.submodule {
-                options = {
-                  default = classOption "Receiver default" (M.types.nullOr (lib.types.enum [ "allow" "deny" ])) null;
-                  allow = classOption "Allowed origins" (M.types.listOf M.types.raw) [];
-                  deny = classOption "Denied origins" (M.types.listOf M.types.raw) [];
-                };
-              };
-              default = {};
-            };
-          };
-          # who may exclude the policies this entity registers. An exclude of a policy by anyone else is refused by name today,
-          # whatever this says (core/excludes.nix)
-          policyEnforcement = {
-            category = "facet";
-            option = M.mkOption {
-              type = M.types.nullOr (lib.types.enum [ "strict" "per-policy" "lenient" ]);
-              default = null;
-            };
-          };
-          policies = {
-            category = "facet";
-            option = removeAttrs (import ./policy-api.nix { inherit lib; }).registry [ "apply" ];
-          };
-          # classes of this entity delivered as another class of its own: { fromClass; intoClass; intoPath; }
-          "den:forwards" = {
-            category = "facet";
-            option = M.mkOption {
-              type = M.types.listOf M.types.raw;
-              default = [ ];
-            };
-          };
-          "den:accepts" = {
-            category = "facet";
-            option = M.mkOption {
-              type = M.types.listOf M.types.raw;
-              default = [ ];
-            };
-          };
-        }
         // lib.genAttrs attributeNames (_: {
           category = "channel";
           option = M.mkOption attributeValues.carrier;
         })
-        // {
-          "den:cuts" = {
-            category = "facet";
-            option = M.mkOption { type = M.types.listOf M.types.raw; default = [ ]; };
-          };
-          excludes = {
-            category = "facet";
-            option = M.mkOption {
-              type = M.types.listOf M.types.raw;
-              default = [ ];
-              apply = builtins.filter (ref: !(builtins.isList ref && ref == [ ]));
-              description = "aspects taken out of everything below the entity this aspect configures";
-            };
-          };
-        };
+        // builtins.removeAttrs reserved withheld
+        // ownFacets;
       moduleArgs = lib.genAttrs (
         [
           "config"
@@ -765,7 +796,7 @@ let
     };
     same = import ./same.nix { inherit (declaredFacts) nodeData; };
     effectRows = import ./effect-rows.nix {
-      inherit discovery registryRecords kinds;
+      inherit discovery registryRecords kinds marked;
       usersAt = k: let h = nodes.${k}; in
         builtins.mapAttrs (name: user: user // {
           id_hash = declaredId (entities.keyOf {kind = "user"; inherit (h) system; path = [h.name name];});
@@ -896,9 +927,9 @@ let
             cuts = builtins.mapAttrs (_: p: p.q.cuts) places;
           } (builtins.mapAttrs (_: p: scopeAt p // { members = map (a: facts.nodeIdOf.${a}) (membersOf p); }) places);
           # The entities stand in one relation. Any other place has its own: a relation reads the names of all that its scopes hold, and has one value
-          # for each, while what a scope asks of its host is answered early. The rows make one reading, so the tree is walked for all of them once. Such a relation
-          # holds the trees of the entities its scope has and no others; the suppliers stay whole, as they say which names anybody holds.
-          treesOf = p: let scope = scopeAt p; in lib.mergeAttrsList (map (id: treeOf.${id} or { }) (builtins.attrValues (scope.sources // scope.lookup or { })));
+          # for each, while what a scope asks of its host is answered early. The rows make one reading, so the tree is walked for all of them once. Gen
+          # asks what an entity contains only of those a scope has as its own sources: of what is read beside an entity's question, and of no opened scope.
+          treesOf = p: lib.mergeAttrsList (map (id: treeOf.${id} or { }) (builtins.attrValues (scopeAt p).sources));
           together = relate containment (lib.filterAttrs (_: isEntity) places);
           relationOf = builtins.mapAttrs (slot: p: if isEntity p then together else relate (treesOf p) { ${slot} = p; }) places;
           each = field: builtins.mapAttrs (slot: r: r.${field}.${slot}) relationOf;
@@ -936,13 +967,13 @@ let
     walked = !bare && !((kinds.flake.includes or [ ]) == [ ] && askedSystems == [ ]);
     createdFrames = if !walked then [ ] else builtins.filter isScope (discovery.through (f: f.kind == "host"));
     # registry key of a host -> the scopes it stands in without a request to build it
-    unplaced = if !walked then { } else lib.groupBy (f: bySource.${f.context.host.id_hash}) (
-      builtins.filter (f: f.kind == "host" && f.above != [ ] && bySource ? ${f.context.host.id_hash or ""} && requestsAt f == [ ]) (
-        discovery.through (f: f.kind == "host")
-      )
+    unplaced = if !walked then { } else lib.groupBy (f: bySource.${f.context.${f.kind}.id_hash}) (
+      builtins.filter (f: isPlaced f && f.above != [ ] && bySource ? ${f.context.${f.kind}.id_hash or ""} && requestsAt f == [ ]) placedScopes
     );
+    isPlaced = f: f.kind == "host" || f.kind == "home";
+    placedScopes = discovery.through isPlaced;
     requestsAt = f:
-      let host = f.context.host;
+      let host = f.context.${f.kind};
       in builtins.filter (d: d.ctor == "realize" && (
         if host ? id_hash then (d.target.id_hash or null) == host.id_hash
         else !(d.target ? id_hash) && d.target.name or null == host.name
@@ -950,10 +981,9 @@ let
       )) (lib.last f.above).fired;
     walkedHosts = if !walked then {} else
       let
-        boundary = discovery.through (f: f.kind == "host");
         select = f:
           let
-            host = f.context.host;
+            host = f.context.${f.kind};
             coordinate = { kind = "host"; inherit (host) system; path = [ host.name ]; };
             key = entities.keyOf coordinate;
             requests = requestsAt f;
@@ -975,11 +1005,12 @@ let
           in
           if f.above == [] || requests == [] then []
           else if host ? id_hash then [ (lib.nameValuePair bySource.${host.id_hash} f) ]
+          else if f.kind == "home" then []
           else if !(host ? users) then throw "den: inline host `${host.name}` requires users"
           else if declaredNodes ? ${key} then throw "den: two different records for host `${host.name}`; pass the registered host"
           else if builtins.length requests > 1 then throw "den: inline host `${host.name}` has multiple realization requests from ${builtins.concatStringsSep " and " names}"
           else [ (lib.nameValuePair key (f // { inherit inline; })) ];
-        candidates = lib.concatMap select (builtins.filter (f: f.kind == "host") boundary);
+        candidates = lib.concatMap select (builtins.filter isPlaced placedScopes);
         unique = key: entries:
           let
             first = (builtins.head entries).value;
@@ -999,7 +1030,7 @@ let
     # where a host stands in a view: the scope that has it built, else the one it was only created in, where that is one
     walkedStanding = lib.mapAttrs (_: builtins.head) (lib.filterAttrs (k: fs: !(walkedHosts ? ${k}) && builtins.length fs == 1) unplaced) // walkedHosts;
     standing = walkedStanding // hostPositions;
-    viewOf = key: view { inherit key kinds attributeValues rooted; systems = systemsAbove; hosts = standing; frames = createdFrames; };
+    viewOf = key: view { inherit key kinds attributeValues rooted builtOf; systems = systemsAbove; hosts = standing; frames = createdFrames; };
     # Only an inline host or a host which adds users needs a different set of graph nodes.
     shared = viewOf null;
     ownViews = lib.filterAttrs (_: f: f ? inline || !(f ? initial) && builtins.any (child: child.kind == "user") f.children) standing;
@@ -1010,47 +1041,57 @@ let
     policy = (import ./effects.nix).policy // {
       inherit (elements) mkPolicy when;
     };
-    # what a configuration reads as `den.aspects`: an aspect written as a function of no named argument is not one the
-    # graph applies, but a function a configuration calls, and reads back as itself
-    # what a raw definition holds under the module system's properties, and of several what each has by a name
-    written =
-      v:
-      if builtins.isAttrs v && (v._type or null == "if" || v._type or null == "override") then
-        written v.content
-      else if builtins.isAttrs v && v._type or null == "merge" then
-        lib.concatMap written v.contents
-      else
-        [ v ];
+    # what a configuration reads as `den.aspects`
+    # the definitions of one place that count, as the module system settles them, and of several what each has by a name
+    standingOf = vs: map (d: d.value) (lib.modules.mergeDefinitions [ ] lib.types.raw (map (value: { inherit file value; }) vs)).defsFinal;
     below =
-      n: here: map (a: a.${n}) (builtins.filter (a: builtins.isAttrs a && !(a ? _type) && a ? ${n}) here);
+      n: here: lib.concatMap (a: lib.optionals (builtins.isAttrs a && !(a ? _type)) (lib.optional (n == "provides" && a ? _ && !(a ? key || a ? meta.denChain)) a._ ++ lib.optional (a ? ${n}) a.${n})) here;
     # the function an aspect was written as, for a copy that stands by itself; where several definitions make it, the aspect
-    functionOf = v: let here = lib.foldl' (here: n: lib.concatMap written (below n here)) (lib.concatMap (d: written d.value) aspects) v.meta.loc; in
+    functionOf = v: let here = lib.foldl' (here: n: standingOf (below n here)) (standingOf (map (d: d.value) aspects)) v.meta.loc; in
       if builtins.length here == 1 && lib.isFunction (builtins.head here) then builtins.head here else gen.aspects.aspectKey v;
     readBack =
       let
         isFactory = v: builtins.isFunction v && builtins.functionArgs v == { };
         isAspect = v: builtins.isAttrs v && (gen.aspects.isGuardLeaf v || v ? key && v ? id_hash);
+        writes = here: n: builtins.any (a: builtins.isAttrs a && a ? ${n}) here;
+        # the reserved keys somebody wrote, and `settings` that is data, with what is written there. What a module function gives is in the
+        # aspect alone
+        kept = place: here: v:
+          let plain = here != [ ] && builtins.all builtins.isAttrs here || gen.aspects.isGuardLeaf v; in
+          lib.genAttrs (builtins.filter (n: writes here n || !plain && v.${n} or null != null) reservedNames
+            ++ lib.optional (free && !(v ? settings) && writes here "settings") "settings"
+            # below such a `settings`, what the tree does not hold, and what it holds as the content of a class, which may be an option's name
+            ++ lib.optionals (free && builtins.elem "settings" (lib.drop 1 place)) (builtins.filter (n: !(v ? ${n} && !(classesOf ? ${n}) || isStructuralKey n)) (lib.unique (lib.concatMap builtins.attrNames (builtins.filter builtins.isAttrs here)))))
+            (n: if plain then (if reserved ? ${n} then reservation.settled place else reservation.together) (standingOf (below n here)) else v.${n});
+        provided = here: own:
+          lib.genAttrs (builtins.filter (n: !(lib.hasPrefix "__" n || n == "_")) (lib.unique (lib.concatMap (a: lib.optionals (builtins.isAttrs a) (builtins.attrNames a)) (standingOf (below "provides" here)))))
+            (n: own.provides.${n})
+          // { __functor = _: _: { includes = builtins.attrValues (lib.filterAttrs (n: x: !(isStructuralKey n) && isAspect x) own); }; };
         # `names`: the authored names above; `place`: the keys; `slot`: Gen's own `provides`, which is no name. An aspect's chain is read on the way down: facts of the whole tree would ask an
         # aspect that is still being declared
         at =
           slot: names: place: values: v:
           let
-            here = lib.concatMap written values;
+            here = standingOf values;
           in
           if gen.aspects.isGuardLeaf v then
-            if builtins.length here == 1 && isFactory (builtins.head here) then builtins.head here else v
+            if builtins.length here == 1 && isFactory (builtins.head here) then builtins.head here
+            else if builtins.any lib.isFunction here then callable.call (builtins.length place == 1 && !(lib.hasPrefix "den:" (builtins.head place))) here (kept place here v) v else v
           else if isAspect v then
             let
               inside = if slot then names else names ++ [ v.name ];
-              own = builtins.mapAttrs (n: x: if isAspect x then at (n == "provides") inside (place ++ [ n ]) (below n here) x else x) v;
+              own = builtins.mapAttrs (n: x: if !(reserved ? ${n}) && isAspect x then at (n == "provides") inside (place ++ [ n ]) (below n here) x
+                else x) v;
             in
-            # an aspect's `provides` is also spelt `_`, and what it provides reads as its own where it has nothing by that name
-            (
+            # an aspect's `provides` is also spelt `_`, and what it provides reads as its own where it has nothing by that name. Either holds
+            # what was provided and, as in Den, a call that gives all the aspect has nested in it
+            (if reservedNames == [ ] then lib.id else own: removeAttrs own reservedNames) (
               if isAspect (own.provides or null) && !(gen.aspects.isGuardLeaf own.provides) then
-                lib.filterAttrs (_: isAspect) own.provides // own // { _ = own.provides; }
+                lib.filterAttrs (_: isAspect) own.provides // own // lib.genAttrs [ "provides" "_" ] (_: provided here own)
               else
-                own
+                own // { _ = provided here own; }
             )
+            // kept place here v
             # the names above it, as their authors gave them. Gen writes the keys above its place; any other chain came with an
             # aspect assigned by value, and stands
             // lib.optionalAttrs (v ? meta.aspect-chain) {
@@ -1058,7 +1099,8 @@ let
             }
           else
             v;
-        top = lib.concatMap (d: written d.value) aspects;
+        # as they were written: the module system hands them over last first
+        top = standingOf (map (d: d.value) (lib.reverseList (aspects ++ catalog.definitions)));
       in
       # Den registers an empty aspect for every entity, so `den.aspects ? <name>` holds
       lib.genAttrs
@@ -1207,6 +1249,8 @@ let
             }
           else if builtins.isAttrs v && v ? __functor && v ? key then
             v.key
+          # a set that says nothing itself and is called with nothing is what it gives (`_` of an aspect)
+          else if builtins.isAttrs v && v ? __functor && !(v ? name || v ? includes || v ? __functionArgs) && lib.functionArgs v == { } then v.__functor v { }
           # a function that came in under `den.ful` stands in a part that bears its name
           else if v.meta.__denFul or false then { inherit (v) name meta; includes = [ (v.__functor v) ]; }
           else if gen.aspects.isGuardLeaf v && callCut.copyOf v != null then { inherit (v) name; meta.__denCopy = callCut.copyOf v; includes = [ (functionOf v) ]; }
@@ -1233,7 +1277,7 @@ let
           else valueless (element v);
         # `depth` is 0 for the attribute set of aspects itself, 1 for an aspect declared there
         aspectAt =
-          at: v': let v = if v'.meta.__denFul or false && v' ? __functor then v'.__functor v' else v'; in
+          at: v': let v = if v'.meta.__denFul or false && v' ? __functor then v'.__functor v' else callable.written v'; in
           let
             top = at.depth == 0;
             below = removeAttrs at [ "inline" "called" "tree" ] // {
@@ -1274,6 +1318,8 @@ let
             { inherit (v) key id_hash; }
           else if v ? __includeElement || v ? _type || v ? key && v ? id_hash then
             v
+          # of an aspect of `den.ful`, `_` is what reads back, and holds its `provides` again
+          else if v ? _ && v ? meta.denChain then aspectAt at (removeAttrs v [ "_" ])
           else if v ? _ && !(top || classesOf ? _) then
             aspectAt at (removeAttrs v [ "_" ] // lib.optionalAttrs (!(v ? provides)) { provides = v._; })
             // lib.optionalAttrs (v ? provides) {
@@ -1283,15 +1329,24 @@ let
               ];
             }
           else
-            cutting at v (builtins.mapAttrs (
+            let
+              unread = (if at.applied or false then reservedNames else withheld) ++ lib.optional (data == null) "settings";
+              # `settings` without its data; null where nothing is left
+              data = if top || !(v ? settings) || !free then { } else aspectsOf v.settings;
+              kept = (if unread == [ ] then v else removeAttrs v unread) // lib.optionalAttrs (data != null && data != { }) { settings = data; };
+              u = if v ? excludes && !top then kept // { excludes = underProperties callable.written v.excludes; } else kept;
+            in
+            cutting at u (builtins.mapAttrs (
               n: x:
               if at.tree or false then
                 aspectAt (below // { called = n; } // lib.optionalAttrs (n == "den:unbound") { loose = true; }) x
-              else if n == "includes" && builtins.isList x then
+              else if n == "includes" then
+                underProperties (x: if !(builtins.isList x) then aspectAt (below // { called = n; }) x else
                 lib.concatMap (i: lib.concatMap (i: map (aspectAt (below // { inline = true; })) (elements.placed (at.loose or false || bare)
-                  (if at.late or false then lateElement i else if at.applied or false then valueless (element i) else element i))) (if at.applied or false then discharged i else [ i ])) x
+                  (if at.late or false then lateElement i else if at.applied or false then valueless (element i) else element i))) (if at.applied or false then discharged i else [ i ])) x) x
               else if !top && (n == "description" || n == "name") then
                 if n == "name" then settled at x else settled (removeAttrs at [ "called" ]) x
+              else if reserved ? ${n} then x
               else if classesOf ? ${n} && builtins.isList x then
                 { imports = map (prepareClass null (v.meta or null)) x; }
               else if classesOf ? ${n} then
@@ -1306,8 +1361,9 @@ let
               else if attributesDeclared ? ${n} || n == "meta" || n == "admits" || n == "policies" || n == "excludes" then
                 x
               else
-                aspectAt (below // { called = n; }) x
-            ) (if top then v else stamped at v));
+                # what an aspect provides, written again, without the call it reads with
+                aspectAt (below // { called = n; }) (if n == "provides" && builtins.isAttrs x then removeAttrs x [ "__functor" ] else x)
+            ) (if top then u else stamped at u));
         # What a function gives may exclude as an aspect does, below itself: by the names of the nodes, since it may hold no function. What is no
         # node stays as it is written: where a policy brought it a reading looks for it, elsewhere it is refused where it is read.
         cutting = at: written: v:
@@ -1369,6 +1425,7 @@ let
       else if loose && builtins.isList r then {
         includes = lib.concatMap (d: if !(d ? __policyEffect) then [ d ] else lib.optional (d.__policyEffect == "include" && !(d ? __at)) d.value) r;
       }
+      else if builtins.isAttrs r then callable.written r
       else r;
     # A function that a function in such content returned is not registered, and Gen judges its result before anyone prepares it. So it
     # is applied to the scope here, and hands on what is prepared. For a scope without a name it needs it is not.
@@ -1450,7 +1507,10 @@ let
                         (throw "den: hasAspect on a captured ${n} in a created scope requires its pre-placement graph");
                     };
                   loose = looseBodies ? ${reg.id or ""};
-                  result = asAspect loose (reg.fn (if scoped then builtins.mapAttrs captured args else args));
+                  held = if scoped then builtins.mapAttrs captured args else args;
+                  given = reg.fn held;
+                  # as in Den, a function of no name that a function gives is called as well
+                  result = asAspect loose (if builtins.isFunction given && builtins.functionArgs given == { } then given held else given);
                   # by what it asks for: one that names nothing is handed all there is
                   prepare = preparedIn loose (lib.functionArgs reg.fn ? denLate);
                 in
@@ -1533,6 +1593,7 @@ let
     # what a part written in place provides stands in the tree as an aspect of its own (parts.nix)
     parts = if landing != null then reachedHere else import ./parts.nix {
       inherit lib gen factsOf;
+      declared = builtins.attrNames cnf0.keySemantics;
       inherit (fleet) aspects;
       facts = writtenFacts;
     };
@@ -2133,7 +2194,7 @@ let
     settingsOf = settings.read (
       map (v: {
         at = v.meta.loc;
-        settings = lib.toList (if v.settings or null == null then [ ] else v.settings);
+        settings = lib.toList (if v."den:settings" or null == null then [ ] else v."den:settings");
       }) (builtins.attrValues writtenFacts.registry)
     );
     # the registries as a configuration reads them: each instance with what the graph says of it. The graph is read only
@@ -2148,7 +2209,7 @@ let
       let
         alone = at: view {
           systems = systemsAbove;
-          inherit kinds attributeValues rooted;
+          inherit kinds attributeValues rooted builtOf;
           key = if at == null then null else owner;
           landing = owner;
           hosts = lib.optionalAttrs (at != null) { ${owner} = at; };
@@ -2183,6 +2244,7 @@ let
             excludes = record.excludes or [];
             inherit (ask) aspects;
           }
+          // marked key record
           // lib.optionalAttrs (nodeSettings key record) { inherit (suppliedOf.${key}) settings; };
         nodeSettings = key: record: lib.hasPrefix "host/" key && record ? settings;
         keyAt =
@@ -2986,8 +3048,8 @@ let
     # One realized entity, from the nodes it holds itself: Gen looks at every node it is given, and who is not asked for stays unread.
     nodesOf = builtins.groupBy (n: let k = gives.${n} or (parentViews.${n} or n); in lib.findFirst (a: builds ? ${a}) k (ancestorsOf k)) (builtins.attrNames projected.nodes);
     forwarded = lib.genAttrs realizedKeys (key: gen.delivery.forward { routes.${builds.${key}.class}.${key} = routesOf key; } terminals (delivered // lib.genAttrs [ "nodes" "instanceIds" ] (f: lib.getAttrs nodesOf.${key} delivered.${f})));
-    realizedBy = terminals: lib.genAttrs realizedKeys (key: (gen.delivery.realize { extraModules.${builds.${key}.class}.${key} = modulesOf key; } terminals forwarded.${key}.projected).${builds.${key}.class}.${key});
-    realized = realizedBy terminals;
+    realizedBy = more: terminals: lib.genAttrs realizedKeys (key: (gen.delivery.realize { extraModules.${builds.${key}.class}.${key} = more key ++ modulesOf key; } terminals forwarded.${key}.projected).${builds.${key}.class}.${key});
+    realized = realizedBy askedFrom terminals;
     checkPosition = key: value:
       if !scoped then value else
       let
@@ -3007,15 +3069,16 @@ let
           at = if positionOf key != null then [ (positionOf key) ] else builtins.filter named (unplaced.${key} or [ ]);
         in
         if scoped || nodes.${key}.kind != "host" || (positionOf key == null && (!walked || kinds.host.parent == null)) || at == [ ] then
-          modulesAt key
+          askedFrom key ++ modulesAt key
         else if builtins.length at > 1 then
           throw "den: two scopes deliver ${nodes.${key}.name}: ${lib.concatMapStringsSep " and " (f: (lib.last f.above).label) at}; build it in one of them"
         else
-          views.${key}.modulesAt key;
+          views.${key}.askedFrom key ++ views.${key}.modulesAt key;
     };
+    # what stands at an entity, and not what those bring that ask for it from below
     modulesAt =
       let
-        collected = realizedBy (
+        collected = realizedBy (_: [ ]) (
           terminals
           // lib.genAttrs (lib.unique (map (k: builds.${k}.class) realizedKeys)) (
             class:
@@ -3036,15 +3099,7 @@ let
     routedKeys = builtins.mapAttrs (_: builtins.filter (k:
       builtins.all (a: !(kinds.${allNodes.${a}.kind}.isolated or false) && defaultOutput a) (ancestorsOf k)
     )) keysBySystem;
-    contentOfSystem = collectSystem keysBySystem;
-    collectSystem = bySystem: system: class:
-      lib.concatMap (
-        key:
-        if builds ? ${key} && builds.${key}.class == class then
-          modulesAt key
-        else
-          standingAt key class
-      ) (bySystem.${system} or [ ]);
+    contentOfSystem = system: contentOf { keys = keysBySystem.${system} or [ ]; };
 
     # what stands at an entity in one class
     standingAt = standingIn delivered;
@@ -3055,16 +3110,18 @@ let
         at = deliveryClasses.${key}.${class} or class;
       in
       classes.${at} or [ ] ++ lib.optionals (at == class) (classes.${sink class} or [ ]);
-    # the same for a place: { system; }, null for the whole flake, or { scope; }, a created one
-    contentOf =
+    # the same for a place: { system; }, null for the whole flake, { scope; }, a created one, or { keys; }; by what stands there
+    contentOf = place: class: lib.concatMap (s: s.modules) (contentBy place class);
+    contentBy =
       place: class:
-      lib.concatMap (
+      map (
         key:
         if builds ? ${key} && builds.${key}.class == class then
-          modulesAt key
+          { place = key; modules = modulesAt key; covers = heldBelow key; }
         else
-          checkPosition key (standingAt key class
-          ++ lib.optionals (isCreated key) (effects.contentAt key class))
+          { place = key; covers = builtins.filter effects.liftsOut (builtins.tail (effects.within key));
+            modules = checkPosition key (standingAt key class
+          ++ lib.optionals (isCreated key) (effects.contentAt key class)); }
       ) (
         if place ? scope then
           let
@@ -3072,8 +3129,8 @@ let
             nested = k: k != root && nodes.${k}.record ? id_hash && isCreated k;
             inside = k: k == root || (!nested k && inside nodes.${k}.parent);
           in if nodes.${root}.record ? id_hash then builtins.filter inside contained.${root} else contained.${root}
-        else
-          builtins.filter (k: place.system == null || nodes.${k}.system == place.system) keys
+        else place.keys or (
+          builtins.filter (k: place.system == null || nodes.${k}.system == place.system) keys)
       );
 
     bySource = lib.mapAttrs' (key: _: lib.nameValuePair (sourceId key) key) nodes;
@@ -3141,7 +3198,7 @@ let
         let
           handlers = aspect.__scopeHandlers or { };
           context = builtins.mapAttrs (_: h: (h { param = null; state = { }; }).resume) handlers;
-          required = if lib.isFunction aspect then lib.functionArgs aspect else { };
+          required = if callable.isFunction aspect then lib.functionArgs aspect else { };
           missing = builtins.filter (n: !required.${n} && !(context ? ${n}) && builtins.elem n scopeKinds) (builtins.attrNames required);
           isolated = import ./kernel.nix (configuration // {
             bare = true;
@@ -3238,262 +3295,168 @@ let
         hasAspect = query.received key;
       };
 
-    # What a policy of an entity, or of a scope opened below one, has built: from the place it fired at, or the entity it names where
-    # that stands right below. A host that a policy gave users is known in full by its own view.
-    entitySpecs = if bare then [ ] else
-      builtFor (h: !(viewed ? ${h})) ++ lib.concatMap (h: views.${h}.builtFor (k: k == h)) (builtins.attrNames viewed);
-    # so is one whose policies add something to a user it declares: that user has it in the host's view
-    viewed = ownViews // (if scoped then { } else builtins.intersectAttrs effects.userFrames views);
-    builtFor = of: lib.concatMap (a:
+    targets = import ./targets.nix { inherit lib gen; };
+    # A request to build, as a support of its target (core/targets.nix). `of`: who asks, where that stands and what stands above it. `graph`: who
+    # knows what stands there, and `scopes`, those that policies opened or created there.
+    # WHOSE: what the entity was registered with builds the entity, whoever asks; a builder or a `pkgs` of the request's own is that
+    # request's: which policy, what it could read, and which of its effects it is. A request that names no entity is its own as well.
+    supportOf = { graph, scopes, of, d, own ? again: graph.sheetsOf again of.place t.class, t ? d.target }:
       let
-        t = a.d.target;
-        here = effects.placeOf a;
         named = t.id_hash or null;
-        entity = if named == null then null else lib.findFirst (k: nodes.${k}.parent == here && sourceId k == named) null (contained.${here} or [ ]);
-        scope = if named == null || entity != null then null else lib.findFirst (s: s.parent == here && s.id == named) null effects.scopes;
-        from = if entity != null then entity else if scope != null then scope.key else here;
-        found = builtFrom from t.class;
-        # a record with nothing standing here brings what it is by itself. What an entity's content reads it reads at the entity
-        build = more: builtins.seq a.row.served (a.d.invoke (builderArgs t (modules ++ more)));
-        modules = if found == [ ] then lib.optional (t ? mainModule) t.mainModule
-          else lib.optional (attributeNames != [ ] && nodes ? ${here} && builds.${here}.class or null != t.class) (attributeModule here) ++ found;
-      in lib.optional (of a.row.host && t.intoAttr or [ ] != [ ] && !(named != null && named == a.row.receiver && t.intoAttr == builds.${a.row.host}.intoAttr)) {
-        path = t.intoAttr;
-        system = t.system or nodes.${a.key}.system;
-        key = t.name;
-        class = t.class;
-        requests = [ (effects.requestOf a) ];
-        returned = returnsFields t;
-        owner = named;
-        where = { inherit from; row = a.key; inherit (nodes.${a.key}) system; lifts = effects.liftsOut from; };
-        holds = holdsAt from;
-        full = found != [ ];
-        alone = found == [ ] && t ? mainModule;
-        call = _: build [ ]; brings = gatheredBy effects.ownAt from t.class; inherit build;
-      }) effects.outputRequests;
-    # Whether what is built from `up` holds what stands at another place, `low` = { from; row; system; lifts; }.
-    holdsAt = up: low:
-      up == low.from
-      || (
-        if up == "flake" || lib.hasPrefix "system/" up then low.lifts && (up == "flake" || up == "system/${toString low.system}")
-        else if nodes ? ${up} && isCreated up then low.lifts && builtins.elem low.row contained.${up}
-        else
-          builtins.elem low.from (effects.within up)
-          || nodes ? ${low.row} && nodes.${low.row}.kind == "user" && hostOf low.row == up
-            && acceptsUser up nodes.${low.row}.record.name && builtins.elem low.from (effects.within low.row)
-      );
+        declared = if named == null then null else bySource.${named} or null;
+        scope = if named == null then null else lib.findFirst (s: s.id == named && (s.parent == of.place || s.key == of.place || builtins.elem s.key of.above)) null scopes;
+        entity = if scope != null && (declared == null || nodes.${declared}.parent != of.place) then scope.key else declared;
+        about = if entity != null then entity else if named != null then named else of.application;
+        registered = entity != null && builtins.all (o: o == entity) (builtins.attrValues t.origins);
+      in {
+        inherit entity own about;
+        inherit (of) place above;
+        inherit (t) class;
+        path = t.intoAttr or [ ];
+        system = t.system or null;
+        # `root`: the highest place the same application asks from. Who takes the whole scope is applied in that one; and where the request says no
+        # system, a firing on another one asks for another thing, unless it is the flake that asks of all.
+        inherit (of) application;
+        firedOn = of.system;
+        id = root: buildId about t.class (t.system or null) (if registered then null else [ of.application (t.intoAttr or [ ]) (if d.whole then root.place else null) (if t ? system then null else root.firedOn) ]);
+        isOwn = registered && builds ? ${entity} && t.class == builds.${entity}.class && t.system or null == nodes.${entity}.system;
+        type = t.contributionType or null;
+        label = "${lib.optionalString (named == null && t ? name) "`${t.name}` of "}${of.label}";
+        # the way out for one that changes how a declared entity is built
+        hint = lib.optional (entity != null && !registered) "What builds an entity everywhere is set at the entity (`instantiate`, `pkgs`)";
+        # one that asks from below its entity brings what stands where it asks; the entity holds all there is below who asks from above
+        brings = entity == null || builtins.elem entity of.above;
+        whole = (views.${toString entity} or graph).sheetsOf false entity t.class;
+        instead = lib.optional (t ? mainModule) t.mainModule;
+        build = modules: if !(classesOf ? ${t.class}) then
+          throw "den: ${of.label} builds ${pathOf t.intoAttr} from class `${t.class}`, which nobody declares; declare it in den.classes"
+        else d.invoke (if t.pkgs or null != null then { inherit (t) pkgs; inherit modules; }
+          else { modules = modules ++ lib.optional (t.system or null != null) { nixpkgs.hostPlatform = lib.mkDefault t.system; }; });
+      };
+    buildId = about: class: system: whose: builtins.toJSON [ about class (if builtins.isString system then system else builtins.typeOf system) whose ];
+    # What a policy of an entity, or of a scope opened below one, has built.
+    builtFor = of: map (a: supportOf {
+      graph = { inherit sheetsOf; };
+      inherit (effects) scopes;
+      d = a.d // { invoke = args: builtins.seq a.row.served (a.d.invoke args); };
+      of = effects.requestOf a // { inherit (nodes.${a.key}) system; };
+    }) (builtins.filter (a: of a.row.host) effects.outputRequests);
+    # An entity that a policy placed, or whose policies add something to a user it declares, is known in full by its view: what it was handed, and that user.
+    entitySpecs = if bare then [ ] else if scoped then builtFor (_: true) else
+      builtFor (h: !(views ? ${h})) ++ lib.optionals (builtins.any (h: !(ownViews ? ${h})) (builtins.attrNames views)) (shared.builtFor (h: views ? ${h} && !(ownViews ? ${h})))
+      ++ lib.concatMap (h: views.${h}.builtFor (k: k == h)) (builtins.attrNames ownViews);
+    # What those bring to an entity that ask for it, as it is registered, from below it: it is one build, and theirs is in it.
+    askedFrom = key: let asks = builtins.filter (s: s.entity == key && s.brings && s.isOwn) (builtFor (k: k == key)); in
+      if asks == [ ] then [ ] else targets.joined {
+        inherit (builds.${key}) class;
+        supports = map (s: { inherit (s) label; sources = s.own true; }) asks ++ [ { label = key; sources = [ { place = key; modules = [ ]; covers = heldBelow key; } ]; } ];
+        terminal = modules: modules;
+      };
+    # The places whose content what is built at an entity holds: those opened below it, and the same of each user it takes from.
+    heldBelow = key: builtins.tail (effects.within key) ++ lib.concatMap (n: effects.within gives.${n}) (takenOf key);
+    takenOf = place: lib.optionals (builds ? ${place}) (builtins.filter (n: acceptsUser place nodes.${gives.${n}}.record.name) (givesTo.${place} or [ ]));
     givesTo = builtins.groupBy (n: hostOf gives.${n}) (builtins.attrNames gives);
     # What stands at a place, an entity or a scope opened below one, in a class: its own, what policies gave it, and the same of
     # every scope below it as far as the next entity. In the class an entity is built in that is what it is built from.
-    builtFrom = gatheredBy effects.standingAt;
-    gatheredBy = standingAt: place: class:
-      if builds ? ${place} && builds.${place}.class == class then modulesAt place
+    # `again`: without what a policy listed above gave there already.
+    sheetsOf = again: place: class:
+      let standingAt = if again then effects.ownAt else effects.standingAt; in
+      if isCreated place then contentBy { scope = place; } class
+      else if builds ? ${place} && builds.${place}.class == class then [ { inherit place; modules = modulesAt place; covers = heldBelow place; } ]
       else
         let
           own = p: class: lib.optionals (projected.nodes ? ${p}) (standingIn projected p class) ++ standingAt p class;
           here = p: own p class ++ lib.concatMap (routed p) (effects.routedAt p);
-          # what a host takes of its users: what stands beside each of them, and what policies gave them
-          taken = lib.optionals (builds ? ${place}) (builtins.filter (n: acceptsUser place nodes.${gives.${n}}.record.name) (givesTo.${place} or [ ]));
           routed = p: a:
             let r = a.d.payload.route; in
             if r.intoClass != class then [ ]
             else if r ? guard || r ? adaptArgs || r ? instantiate || r.reinstantiate or false || r.forwardItem or false || lib.isFunction r.path then
               throw "den: policy `${a.site.display}` routes ${r.fromClass} into ${class} at ${scopeName p}, which another policy builds from: only a plain route is supported there yet"
             else map (m: if r.path == [ ] then m else lib.setAttrByPath r.path { imports = [ m ]; }) (
-              if r.collectSubtree or false then gatheredBy standingAt p r.fromClass else own p r.fromClass
+              if r.collectSubtree or false then lib.concatMap (s: s.modules) (sheetsOf again p r.fromClass) else own p r.fromClass
             );
+          at = place': modules: { place = place'; modules = checkPosition (nodeOver place) modules; };
         in
-        checkPosition (nodeOver place) (
-          lib.concatMap here (effects.within place)
-          ++ lib.concatMap (n: own n class ++ lib.concatMap (p: standingAt p class ++ lib.concatMap (routed p) (effects.routedAt p)) (effects.within gives.${n})) taken
-        );
-    # What a policy has built at the flake, at a system or in a scope it created, and is no host's own output: from the scope of
-    # the entity it names where that stands right below, else from everything below the place it is asked at
+        lib.optional (attributeNames != [ ] && nodes ? ${place}) { place = "attributes/${place}"; modules = [ (attributeModule place) ]; beside = true; }
+        ++ map (p: at p (here p)) (effects.within place)
+        # what a host takes of its users: what stands beside each of them, and what policies gave them
+        ++ map (n: at n (own n class ++ lib.concatMap (p: standingAt p class ++ lib.concatMap (routed p) (effects.routedAt p)) (effects.within gives.${n})) // { covers = effects.within gives.${n}; }) (takenOf place);
     # the configuration of a created scope a policy has built, or null
-    builtOf = key:
-      let
-        f = nodes.${key}.frame or null;
-        entity = f.context.${f.kind}.id_hash or null;
-        request = lib.findFirst (d: d.ctor == "realize" && d.target.id_hash or null == entity) null (lib.last f.above).fired;
-      in
-      if !(isCreated key) || f == null || entity == null || request == null then null
-      else (request.invoke (builderArgs request.target (contentOf { scope = key; } request.target.class))).config or null;
-    # what a builder a policy names receives, as a host's does
-    builderArgs = t: modules:
-      if t.pkgs or null != null then { inherit (t) pkgs; inherit modules; }
-      else { modules = modules ++ lib.optional (t.system or null != null) { nixpkgs.hostPlatform = lib.mkDefault t.system; }; };
-    # Asked only of requests that meet. One whose maker cannot be read is a claim.
-    returnsFields = t: let r = builtins.tryEval (t.returnsFields or false); in r.success && r.value;
+    builtOf = key: if scoped then selected.builtOf key else
+      let s = lib.findFirst (s: s.entity == key) null requests; in if s == null then null else built.${s.about}.${s.id}.config or null;
     placeOf = f: if f.kind == "flake" then "flake" else if f.kind == "flake-system" then "system/${f.name}" else scopeKey f;
-    scopeSpecs = if !walked then [ ] else lib.concatMap (f:
-      lib.concatMap (d:
-        let
-          t = d.target;
-          entity = t.id_hash or null;
-          below = lib.findFirst (c: isScope c && entity != null && (c.context.${c.kind}.id_hash or null) == entity) null f.children;
-          isHost = entity != null && builtins.any (k: entity == sourceId k && builds.${k}.intoAttr == t.intoAttr) (builtins.attrNames builds)
-            || entity == null && builtins.any (s: s.path == t.intoAttr && s.system == t.system or null) inlineSpecs;
-          graph = if whole == null then { inherit contentOf builtFrom holdsAt; } else whole;
-          at = if below != null then below else f;
-          # a host the scope names is built from the host
-          host = if below != null || entity == null then null else lib.findFirst (k: entity == sourceId k) null (builtins.attrNames builds);
-          from = if host != null then host else placeOf at;
-          found = if host != null then (views.${host} or graph).builtFrom host t.class
-            else if isScope at then graph.contentOf { scope = scopeKey at; } t.class
-            # a system, and the flake, holds what is written at itself beside all that stands below it
-            else lib.concatMap (s: systemOutputs.contentIn s t.class) ([ f ] ++ lib.optionals (f.kind == "flake") (builtins.attrValues discovery.systemScopes))
-              ++ graph.contentOf { system = f.context.system or null; } t.class;
-          build = more: if !(classesOf ? ${t.class}) then
-            throw "den: policy `${d.support.policy}` builds ${pathOf t.intoAttr} from class `${t.class}`, which nobody declares; declare it in den.classes"
-          else d.invoke (builderArgs t (found ++ more));
-        in
-        lib.optional (d.ctor == "realize" && t.intoAttr or [ ] != [ ] && !isHost) {
-          path = t.intoAttr;
-          system = t.system or (f.context.system or null);
-          key = t.name;
-          inherit (t) class;
-          requests = [ {
-            application = effects.applicationOf (d.support.origin or null) d.support.policy d;
-            place = placeOf f;
-            at = effects.orderedBy f;
-            above = map placeOf f.above ++ lib.optional (f.kind != "flake") "flake";
-            label = "policy `${d.support.policy}` at ${f.label}";
-          } ];
-          returned = returnsFields t;
-          owner = entity;
-          where = { inherit from; row = from; system = f.context.system or null; lifts = true; };
-          holds = (if host != null then views.${host} or graph else graph).holdsAt from;
-          full = found != [ ];
-          alone = false;
-          # content under a key nobody declares as a class is no class content, so there would be nothing to build from
-          call = _: build [ ]; brings = gatheredBy effects.ownAt from t.class; inherit build;
-        }) f.fired
+    # What a policy of the flake, of a system or of a scope it created has built.
+    scopeSpecs = if !walked then [ ] else let graph = if whole == null then { inherit contentBy sheetsOf; } else whole; in lib.concatMap (f:
+      map (d: supportOf ({
+        inherit graph d;
+        scopes = map (c: { key = scopeKey c; parent = placeOf (lib.last c.above); id = c.context.${c.kind}.id_hash or null; }) createdFrames;
+        of = {
+          application = effects.applicationOf d.support.policy d;
+          place = placeOf f;
+          above = map placeOf (lib.reverseList f.above) ++ lib.optional (f.kind != "flake") "flake";
+          label = "policy `${d.support.policy}` at ${f.label}";
+          system = f.context.system or null;
+        };
+      } // lib.optionalAttrs (!isScope f) {
+        # a system, and the flake, holds what is written at itself beside all that stands below it
+        own = _: map (s: { place = "system/${s.name}"; modules = systemOutputs.contentIn s d.target.class; }) ([ f ] ++ lib.optionals (f.kind == "flake") (builtins.attrValues discovery.systemScopes))
+          ++ graph.contentBy { system = f.context.system or null; } d.target.class;
+      })) (builtins.filter (d: d.ctor == "realize" && !(!(d.target ? id_hash) && builtins.any (s: s.path == d.target.intoAttr or [ ] && s.system == d.target.system or null) inlineSpecs)) f.fired)
     ) (builtins.filter (f: f.kind == "flake" || f.kind == "flake-system" || isScope f) (discovery.through (f: f.kind == "host")));
     systemOutputs = import ./system-outputs.nix {
       inherit gen lib resolve mergeable specialArgs classNames;
       isScope = f: isScope f && !(kinds.${f.kind}.isolated or false);
       readerAt = f: if attributeNames == [ ] then null else at: readingAt ({ source = scopeKey f; node = null; } // at);
-      contentOfSystem = collectSystem routedKeys;
+      contentOfSystem = system: contentOf { keys = routedKeys.${system} or [ ]; };
       inherit (discovery) systemScopes;
     };
+    requests =
+      let
+        all = scopeSpecs ++ entitySpecs;
+        asks = builtins.mapAttrs (_: builtins.groupBy (s: s.place)) (builtins.groupBy (s: s.application) all);
+        rootOf = s: lib.foldl' (r: p: if asks.${s.application} ? ${p} then builtins.head asks.${s.application}.${p} else r) s s.above;
+      in map (s: s // { id = s.id (rootOf s); }) all;
+    # Told apart by the entity they name or by who asks; what they ask for in full is read where one of them is built.
+    supportsBy = builtins.mapAttrs (_: builtins.groupBy (s: s.id)) (builtins.groupBy (s: s.about) requests);
+    # A target that is no entity's own build: of the entity it names, what stands there, and what its supports bring; once, by who stands highest.
+    built = builtins.mapAttrs (_: builtins.mapAttrs (_: asks:
+      let
+        # the builder is applied in the scope of who stands highest
+        asked = builtins.sort (a: b: builtins.length a.above < builtins.length b.above) asks;
+        s = builtins.head asked;
+        first = builtins.filter (a: a.brings) asked;
+        again = a: a.entity != null || builtins.any (b: builtins.elem b.place a.above) first;
+        supports = lib.optional (s.entity != null) { inherit (s) label; sources = s.whole; } ++ map (a: { inherit (a) label; sources = a.own (again a); }) first;
+        empty = builtins.all (p: p.modules == [ ]) (builtins.filter (p: !(p.beside or false)) (lib.concatMap (x: x.sources) supports));
+      in targets.joined {
+        inherit (s) class;
+        # a record with nothing standing anywhere brings what it is by itself
+        supports = if empty && s.instead != [ ] then [ { inherit (s) label; sources = [ { place = "itself"; modules = s.instead; } ]; } ] else supports;
+        terminal = s.build;
+      })) supportsBy;
     # ---- outputs (Den #921)
     pathOf = p: "flake.${builtins.concatStringsSep "." p}";
     outputs =
       let
         routed = if bare || askedSystems == [ ] then { } else systemOutputs.outputs;
-        specs =
-          map (key: {
-            inherit key;
-            path = builds.${key}.intoAttr;
-            inherit (nodes.${key}) system;
-          }) (builtins.filter (k: (defaultOutput k || positionOf k != null) && builds.${k}.intoAttr != [ ]) realizedKeys)
-          ++ inlineSpecs ++ scopeSpecs ++ entitySpecs;
-        # One application of a policy, reached at a place and again below it, asks for one output once: from the place above. That
-        # place is told by where they stand, never by an order. The listing below is a support of the same request: what stands there and
-        # is not in what is built from above, as with a user the host takes nothing of or an isolated scope, is brought to it.
-        once = ds:
-          let
-            asked = builtins.groupBy (d: (builtins.head d.requests).application) (builtins.filter (d: d ? requests) ds);
-            over = d: let r = builtins.head d.requests; in builtins.filter (o: builtins.elem (builtins.head o.requests).place r.above) asked.${r.application};
-            joined = d:
-              let missing = builtins.filter (l: builtins.elem (builtins.head d.requests).place (builtins.head l.requests).above && !(d.holds l.where) && l.full) asked.${(builtins.head d.requests).application}; in
-              if missing == [ ] then d else d // { call = _: d.build (lib.concatMap (l: l.brings) missing); };
-          in
-          if builtins.length ds < 2 then ds
-          else lib.concatMap (d: if !(d ? requests) then [ d ] else lib.optional (over d == [ ]) (if builtins.length asked.${(builtins.head d.requests).application} == 1 then d else joined d)) ds;
-        listed = builtins.concatStringsSep " and ";
-        # THE ONE DECISION on distinct claims to build one output, until they are joined: `kept`.
-        contested = kept;
-        # Where one place holds the others it is built from there, and holds what they have. Elsewhere, and where one brings modules that
-        # stand nowhere else, the last stands, as in Den. Both say so, and name every place.
-        kept = ds:
-          let
-            claims = builtins.filter (d: d ? requests) ds;
-            held = d: d ? requests && builtins.any (o: o.where.from != d.where.from && o.holds d.where) claims;
-            # in Den's order: an entity's own first, then by the names of the scopes, and at one place as they were asked
-            top = builtins.sort (a: b: a ? requests && b ? requests && (builtins.head a.requests).at < (builtins.head b.requests).at || !(a ? requests) && b ? requests)
-              (if builtins.any (d: held d && d.alone) ds then ds else builtins.filter (d: !(held d)) ds);
-            last = lib.last top;
-            others = listed (lib.unique (lib.concatMap labelsOf (lib.init top ++ builtins.filter held (if builtins.length top == builtins.length ds then [ ] else ds))));
-          in
-          lib.warn (
-            if builtins.length top == 1 then
-              "den: ${nameOf last.path} is asked for by ${listed (labelsOf last)} and ${others}; it is built once, for the first, which holds what the others have"
-            else
-              "den: multiple instantiate specs target ${pathOf last.path} on ${toString last.system}; keeping last, ${listed (labelsOf last)}. Left out: ${others}"
-          ) last;
-        labelsOf = d: if d ? requests then map (r: r.label) d.requests else [ "${nodes.${d.key}.kind} `${nodes.${d.key}.name}` itself" ];
-        nameOf = path: "flake.${lib.concatMapStringsSep "." lib.strings.escapeNixIdentifier path}";
-        # What policies return for an output without building anything stands beside what is built there and beside each other, a field
-        # at a time. Two that say one field are refused where that field is read, and no order decides.
-        composed = ds: lib.last ds // {
-          call = _: let at = (lib.last ds).path; in fieldsOf at at (map (d: { by = labelsOf d; value = valueOf d; }) ds);
+        # an entity has one build, whoever asks for it and wherever it is published
+        builtAt = key: if positionOf key != null then views.${key}.configurationOf key else configurationOf key;
+        entityClaim = key: path: {
+          inherit path; inherit (nodes.${key}) system;
+          id = buildId key builds.${key}.class nodes.${key}.system null;
+          label = "${nodes.${key}.kind} `${nodes.${key}.name}`";
+          type = null; hint = [ ];
+          value = builtAt key;
         };
-        fieldsOf = at: path: defs:
-          # a configuration is a record of fields at the output itself; below it a typed value is one value
-          let open = v: builtins.isAttrs v && !(v ? _type && path != at || lib.isDerivation v || lib.isFunction v); in
-          if builtins.length defs == 1 then (builtins.head defs).value
-          else if builtins.all (d: open d.value) defs then
-            builtins.zipAttrsWith (n: fieldsOf at (path ++ [ n ])) (map (d: builtins.mapAttrs (_: value: { inherit (d) by; inherit value; }) d.value) defs)
-          else throw "den: ${nameOf path} is given by ${builtins.concatStringsSep " and " (lib.unique (lib.concatMap (d: d.by) defs))}: what policies return for one output is put together a field at a time, and this one is given more than once. Give it in one place, or under an `intoAttr` of its own";
-        valueOf = d: if d ? call then d.call (contentOfSystem d.system d.class) else if positionOf d.key != null then views.${d.key}.configurationOf d.key else configurationOf d.key;
-        # one path on several systems: `<name>@<system>`; then each path as it is published is settled once
-        checked = if inlineSpecs == [] then specs else lib.concatMap (group:
-          if builtins.length (builtins.filter (d: !(d.returned or false)) group) > 1 && builtins.any (d: d ? creator) group then
-            let
-              sources = map (d: d.creator or (d.key or "policy")) group;
-              output = pathOf (builtins.head group).path;
-            in throw "den: multiple realization requests for ${output} from ${builtins.concatStringsSep " and " sources}"
-          else group
-        ) (builtins.attrValues (builtins.groupBy (d: builtins.toJSON [ d.system d.path ]) specs));
-        published = lib.concatLists (
-          lib.mapAttrsToList (
-            _: all:
-            let ds = once all; in
-            if builtins.length ds > 1 && builtins.length (lib.unique (map (d: d.system) ds)) > 1 then
-              map (d: d // { path = lib.init d.path ++ [ "${lib.last d.path}@${toString d.system}" ]; qualified = true; }) ds
-            else
-              ds
-          ) (lib.groupBy (d: builtins.toJSON d.path) checked)
-        );
-        settle = ds:
-          let
-            returned = builtins.filter (d: d.returned or false) ds;
-            owners = builtins.filter (d: !(d.returned or false)) ds;
-            claims = builtins.filter (d: d ? requests) owners;
-            own = builtins.filter (d: !(d ? requests)) owners;
-            # one entity asked for again is no second owner
-            foreign = builtins.any (d: builtins.any (c: c.owner != sourceId d.key) claims) own;
-            labels = builtins.sort lib.lessThan (map (d: "${nodes.${d.key}.kind} `${nodes.${d.key}.name}`") own);
-            owner =
-              if builtins.length owners < 2 then
-                owners
-              else if builtins.length claims > 1 || foreign then
-                [ (contested owners) ]
-              else if builtins.length own > 1 && builtins.any (d: d.qualified or false) own then
-                throw "den: ${
-                  builtins.concatStringsSep ", " (lib.init labels) + " and " + lib.last labels
-                } publish the same output ${pathOf (builtins.head ds).path}; give all but one of them their own intoAttr"
-              else
-                [ (kept owners) ];
-            all = owner ++ returned;
-          in
-          if builtins.length ds < 2 then ds
-          else if returned == [ ] then owner
-          else if builtins.length all == 1 then all
-          else [ (composed all) ];
-        placed = lib.concatMap settle (builtins.attrValues (lib.groupBy (d: builtins.toJSON d.path) published));
+        claims = map (key: entityClaim key builds.${key}.intoAttr) (builtins.filter (k: defaultOutput k && builds.${k}.intoAttr != [ ]) realizedKeys)
+          ++ map (s: entityClaim s.key s.path) inlineSpecs
+          ++ map (s: { inherit (s) path system id label type hint; value = if s.isOwn then builtAt s.entity else built.${s.about}.${s.id}; }) (builtins.filter (s: s.path != [ ]) requests);
       in
-      lib.foldl' lib.recursiveUpdate routed (
-        map (
-          d:
-          lib.setAttrByPath d.path (valueOf d)
-        ) placed
-      );
+      lib.foldl' lib.recursiveUpdate routed (targets.publish claims);
   in
   {
     # flake outputs: nixosConfigurations, darwinConfigurations, homeConfigurations, or an entity's own `intoAttr`
-    inherit outputs policy configurationOf modulesAt contentOf positionsHere builtFor builtFrom holdsAt;
+    inherit outputs policy configurationOf modulesAt contentOf contentBy positionsHere builtFor sheetsOf askedFrom;
     kindById = lib.mapAttrs' (k: n: lib.nameValuePair (sourceId k) n.kind) allNodes;
     inherit (policyRoutes) partsFor;
     # what a configuration reads back: `den.hosts`, `den.homes`, `den.users`, `den.<registry>`; `den.schema`; `den.aspects`
@@ -3502,6 +3465,7 @@ let
     # Private constraints for the kernel.
     constraints = import ./constraints.nix;
     aspects = readBack;
+    inherit isStructuralKey;
     inherit (conditions) cond;
     inherit resolve resolveProjection resolveEntity resolveRun mainModuleOf;
     classes = removeAttrs classesOf [ toHost ];

@@ -189,11 +189,12 @@
           attached = lib.optionals (up != null && row.kind == "user") (filter (a: forMember a && a.d.payload.value.user.name == row.context.user.name) passes.${row.host});
           # an entity is itself here, whatever a policy above called by its kind
           given = removeAttrs up.gives (map (k: rows.${k}.kind) row.chain);
+          aimedAt = flag: map (c: c.ref) (filter (c: c.flag == flag && builtins.all (k: row.sources.${k} or null == c.only.${k}) (attrNames c.only)) up.aimed);
           current = row // lib.optionalAttrs (up != null) {
             context = row.context // given;
             sources = row.sources // mapAttrs (n: _: up.bound.sources.${n}) given;
-            cut = row.cut ++ up.excluded;
-            doubt = row.doubt ++ up.doubtful;
+            cut = row.cut ++ up.excluded ++ aimedAt "T";
+            doubt = row.doubt ++ up.doubtful ++ aimedAt "U";
             before = row.before // up.opened.before;
           } // {
             waiting = row.waiting ++ filter (x: builtins.all (k: !(builtins.elem k x.needs or [ ]) || row.sources.${k} or x.only.${k} == x.only.${k}) (attrNames x.only or { })) (if up != null then up.pending else row.pending);
@@ -311,8 +312,8 @@
               positions = positionsOf f d;
             };
           # Given the same at the host, it fires here as well: the user has not had what it includes. What it provides or binds stands where the
-          # host's firing put it, unless a receiver is named. What it asks to be built is one request with the host's where the policy could
-          # read the same (`once`, core/kernel.nix).
+          # host's firing put it, unless a receiver is named. What it asks to be built supports the host's request
+          # where the policy could read the same (core/targets.nix).
           kept = a: !a.repeated || a.d.ctor == "realize" || a.d.payload or { } ? receiver && !a.said || a.d.payload or { } ? route || a.d.ctor == "deliver" && !(a.d.payload ? module);
           direct = lib.imap0 (i: a: a // {
             inherit key row; repeated = false;
@@ -394,31 +395,23 @@
         in lib.foldr (k: lib.warn "den: policy failed at ${k}; outputs it may add elsewhere are missing")
           targets (attrNames failures);
       # A request to build, as the one that asks: `application`, which policy, what it could read, and which of its effects it is;
-      # `place` and what is above it; `label`, for a message.
+      # `place` and what is above it, the nearest first; `label`, for a message.
       requestOf = a:
         let
           f = a.row.childScope or null;
           opened = f != null && f.key != a.row.id;
           within = a.row.chain ++ [ "system/${a.row.context.system or ""}" "flake" ];
         in {
-          application = applicationOf a.site.origin a.p a.d;
+          application = applicationOf a.p a.d;
           place = placeOf a;
-          at = if opened then orderedBy f else a.row.scopeName;
-          above = if opened then map scopeKey (builtins.tail f.above) ++ within else builtins.tail within;
+          above = if opened then map scopeKey (lib.reverseList (builtins.tail f.above)) ++ within else builtins.tail within;
           label = "policy `${a.site.display}` at ${if opened then f.label else a.row.scopeName}";
         };
-      # The name Den puts a scope's requests in order by: every entity it stands under, by kind.
-      orderedBy = f:
-        let system = f.context.host.system or (f.context.home.system or (f.context.system or null)); in
-        builtins.concatStringsSep "," (lib.mapAttrsToList (k: v: "${k}=${v}") (
-          mapAttrs (_: v: v.name) (lib.filterAttrs (_: v: builtins.isAttrs v && v ? name) (removeAttrs f.context [ "self" ]))
-          // lib.optionalAttrs (system != null) { inherit system; }
-        ));
       # Whether what stands at a place stands at its entity as well: not out of an isolated scope, nor out of an entity with a class.
       liftsOut = place:
         let f = lib.findFirst (f: scopeKey f == place) null (concatMap (o: o.opened.scopes) openings); in
         f == null || !(f.hidden or false || builtins.any (g: g ? bindings && (g.context.${g.kind} or null) ? class) (f.above ++ [ f ]));
-      applicationOf = origin: name: d: builtins.toJSON [ (if origin != null then [ origin ] else d.support.creator or name) d.view d.written ];
+      applicationOf = name: d: builtins.toJSON [ (if d.registration != null then [ d.registration ] else d.support.creator or name) d.view d.written ];
       # what a host's place bound, for its own modules
       local = mapAttrs (k: r: lib.optionalAttrs (settledHost k) (mapAttrs (_: v: builtins.seq r.served v) hostFired.${k}.start.gives)) hosts;
       memberFired = if !active then { } else mapAttrs (k: r: fire k r (if settledHost r.host then hostFired.${r.host}.start else null)) members;
@@ -582,7 +575,7 @@
       given = host: place: class: concatMap (c: lib.optionals (c.class == class || c.class == null) c.modules) (at host "standing" place);
     in
     {
-      inherit outputRequests excludedFirst requestOf applicationOf liftsOut orderedBy contentAt scopeKey placeOf within;
+      inherit outputRequests excludedFirst requestOf applicationOf liftsOut contentAt scopeKey placeOf within;
       # place -> class -> its modules of what policies gave there, and the routes that stand there
       standingAt = place: given (overAny place) place;
       # the same of a place below the host of `row`

@@ -418,6 +418,42 @@ in
     expr = igloo (a@{ q, pipe, ... }: { imports = [ (jobs { } a) ]; den.schema.job.includes = [ { r = [ (throw "a value nobody read") ]; } { r = { job, ... }: throw "a body nobody called"; } q.send ]; den.policies.send = { job, ... }: [ (pipe.from "r" [ (pipe.transform (throw "a stage nobody read")) pipe.expose ]) ]; });
     expected = sorted (rest ++ own);
   };
+  # an occurrence exposed twice is one entry of its host's pool; collected from the hosts and then the users it is there twice, in
+  # that order, each time the user's; equal values that were written apart are two
+  occurrences =
+    let
+      read = body: builtins.filter (lib.hasPrefix "H:") (fleet body).igloo.config.marks;
+      twice = pipe: [ [ pipe.expose ] [ pipe.expose ] ];
+    in {
+      expr = [
+        (igloo (pipes { user = twice; }))
+        (read (pipes {
+          user = twice;
+          host = pipe: [ [ (pipe.collectAll (any "host")) (pipe.collectAll (any "user")) pipe.withProvenance (pipe.transform (v: "${v.value}@${v.source.user.name or "-"}.${v.source.host.name}")) ] ];
+        }))
+        (igloo (a@{ den, ... }: { imports = [ (pipes { user = twice; } a) ]; den.aspects.one = says "x"; den.aspects.two = says "x"; den.aspects.tux.includes = [ den.aspects.one den.aspects.two ]; }))
+      ];
+      expected = [
+        [ "H:h" "H:u" "U:u" ]
+        [ "H:h@-.igloo" "H:u@tux.igloo" "H:n@-.north" "H:u@tux.north" "H:u@tux.igloo" "H:u@tux.north" ]
+        (sorted (rest ++ [ "H:u" "H:x" "H:x" "U:x" "U:x" ]))
+      ];
+    };
+  # what a host sends up or is collected from is asked where somebody reads it: another host's producers are never run
+  unasked = {
+    expr = map (body: igloo body) [
+      (a@{ den, ... }: { imports = [ (pipes { user = pipe: [ [ pipe.expose ] ]; } a) ]; den.aspects.north = lib.mkForce { q = throw "north was asked"; }; })
+      (a@{ den, ... }: { imports = [ (pipes { host = pipe: [ [ (pipe.collectAll ({ host, ... }: host.name == "igloo")) ] ]; } a) ]; den.aspects.north = lib.mkForce { q = throw "north was asked"; }; })
+    ];
+    expected = [ [ "H:h" "H:u" "U:u" ] rest ];
+  };
+  ring = {
+    expr = igloo (a@{ pipe, q, ... }: { den.schema.host.includes = [ q.ring ]; den.policies.ring = { host, ... }: [ (pipe.from "q" [ (pipe.as "r") ]) (pipe.from "r" [ (pipe.as "q") ]) ]; });
+    expectedError = {
+      type = "ThrownError";
+      msg = "read each other in a cycle: q → r";
+    };
+  };
   # a scope that nothing is built from has no configuration to give, also to a host that says nothing and hears it
   configless = {
     expr = igloo (a@{ den, q, p, from, ... }: {

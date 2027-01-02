@@ -13,6 +13,7 @@
   cnf,
   nodes,
   builds,
+  marked,
   ancestorsOf,
   sourceId,
   entityKinds,
@@ -160,11 +161,13 @@ let
       context = early;
       inherit sources;
       # What throws has nothing to give here. It is thrown again where its content is read, if it stands. What aborts stops the host, and says who was asked.
-      door = call: let out = door call; spine = builtins.addErrorContext "while asking policy `${x.name}` at ${f.label} what it gives. One that is excluded is asked too while somebody there asks for a name that nobody gave, since it may give it" (builtins.tryEval (!(out ? right) || builtins.all (d: builtins.seq (d.payload.cut or null) (d.ctor != "member" || builtins.isList (builtins.attrNames d.payload))) out.right.output)); in
+      door = call: let out = door call; spine = builtins.addErrorContext "while asking policy `${x.name}` at ${f.label} what it gives. One that is excluded is asked too where its exclusion hangs on a name that nobody gave, since it may give it; an exclude written in `excludes` hangs on none" (builtins.tryEval (!(out ? right) || builtins.all (d: builtins.seq (d.payload.cut or null) (d.ctor != "member" || builtins.isList (builtins.attrNames d.payload))) out.right.output)); in
         if !spine.success then { right = { output = [ { ctor = "deliver"; payload = { refusal = builtins.seq (builtins.deepSeq (map (d: d.ctor) out.right.output) null) (throw "den: what ${x.name} gives cannot be read"); refusedHere = true; }; index = 0; } ]; scope = { }; }; }
         else if !(out ? right) || !(builtins.isList out.right.output) then out else {
         right = out.right // { output = lib.imap0 (index: d: d // { index = d.written or index; } // lib.optionalAttrs (d.ctor == "realize") {
           view = viewOf x.fn sources;
+          whole = takesWhole x.fn;
+          registration = if x.origin != null then x.origin else if x ? value then origins.registration (builtins.head x.value) else null;
           invoke = args: let made = door { inherit (d.target.instantiate) id; inherit args; inherit (call) context sources; captured = out.right.scope.${d.target.instantiate.id}; };
             in if made ? left then throw "den: ${made.left.code}: ${made.left.witness.message}" else made.right.output;
         }) (onceEach (f.before or { } ? ${x.id}) (together f out.right.output)); };
@@ -251,13 +254,10 @@ let
           ) (builtins.filter (d: !(beside d)) normalized);
     in
     placed;
-  # What of a scope a policy can read, as where each name comes from: with the policy it is one application of it, wherever that is
-  # reached. A header names what it takes; a function without one may read the scope as a whole. Asked only where two requests meet.
-  viewOf = fn: sources:
-    let args = lib.functionArgs fn; in
-    if args != { } then builtins.intersectAttrs args sources
-    else if (import ./policy-origin.nix).readsScope fn then sources
-    else { };
+  # The names a policy's header takes, as where each comes from: with the policy it is one application of it, wherever that is reached. One that
+  # takes its scope whole (`c:`, `args@`, `self`) says no more by that, and is applied once in the highest scope it asks from (`requests`, kernel.nix).
+  viewOf = fn: sources: builtins.intersectAttrs (removeAttrs (lib.functionArgs fn) [ "self" ]) sources;
+  takesWhole = fn: (import ./policy-origin.nix).readsScope fn || lib.functionArgs fn ? self;
   # What was bound and excluded above an entity holds for it: above it stands the scope a policy placed it in, or its system.
   over = if nothingAbove then _: nothing else key: overs.${key};
   overs = builtins.mapAttrs (key: _:
@@ -329,7 +329,7 @@ let
       survives = builtins.mapAttrs (_: k: survivesAt k) ids;
       served = checkSource key host;
       scopeName = scopeName key;
-      context = let ctx = (over key).context // builtins.mapAttrs (n: k: nodes.${k}.record // {
+      context = let ctx = (over key).context // builtins.mapAttrs (n: k: nodes.${k}.record // marked k nodes.${k}.record // {
         id_hash = sources.${n};
         hasAspect = early.asking (ref:
           if positiveAt k ref then true else

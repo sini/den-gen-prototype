@@ -7,6 +7,7 @@
   registered ? lib.id,
 }:
 let
+  callable = import ./callable.nix { inherit lib; };
   targeted = value: if value ? receiver then value // { receiver = registered value.receiver; } else value;
   mkPolicy = name: fn: {
     __isPolicy = true;
@@ -36,7 +37,7 @@ let
     p:
     if p.__isPolicy or false then
       p
-    else if lib.isFunction p then
+    else if callable.isFunction p then
       mkPolicy "<inline>" p
     else
       mkPolicy "<effect>" (_: [ (if p ? __policyEffect then p else include p) ]);
@@ -199,7 +200,7 @@ let
       test:
       many (
         p:
-        if p.__isPolicy or false || lib.isFunction p then
+        if p.__isPolicy or false || callable.isFunction p then
           predicate test p
         else
           {
@@ -312,10 +313,10 @@ let
       else
         p.include d.value
     else if e == "instantiate" then
-      # `returnsFields`: what it is made with takes nothing of what is built, so it is no claim to build the output (`settle`, kernel.nix)
-      let target = registered d.value; fn = target.instantiate or null; in
+      # `origins`: the entity that the builder asked for, and the `pkgs`, were registered with, null for one of the request's own (`marked`, kernel.nix)
+      let target = registered d.value; in
       p.instantiate (target // {
-        returnsFields = lib.isFunction fn && !(target ? id_hash) && lib.functionArgs fn == { } && !((import ./policy-origin.nix).readsScope fn);
+        origins = builtins.mapAttrs (_: v: let r = builtins.tryEval (if v ? __denOrigin then v.__denOrigin v else null); in if r.success then r.value else null) (builtins.intersectAttrs { instantiate = null; pkgs = null; } target);
       })
     else if e == "resolve" && d ? __targetKind then
       p.provide {

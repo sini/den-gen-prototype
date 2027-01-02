@@ -27,8 +27,9 @@ let
   listing = r: standing (make { name = "<inline>"; content = true; hoisted = true; fn = [ ({ ... }: effects r) ]; });
   # data of an aspect may hold functions, and what a function gives may not: there it is carried as an element beside the rest
   carrying = data: make { inherit data; };
-  # a function that takes a name only policies give waits for it as a policy does, and what it gives stands where it is listed
-  reading = isNative: v: let formals = lib.functionArgs v; in if builtins.all isNative (builtins.attrNames formals) then v else
+  # a function that takes a name only policies give waits for it as a policy does, and what it gives stands where it is listed. So does one
+  # that `lib.setFunctionArgs` made, which Gen takes at no such place. A set that says anything beside its call stays Gen's to refuse
+  reading = isNative: v: let formals = lib.functionArgs v; in if (builtins.isFunction v || builtins.attrNames v != [ "__functionArgs" "__functor" ]) && builtins.all isNative (builtins.attrNames formals) then v else
     standing (make { name = "<function>"; content = true; fn = [ (lib.setFunctionArgs (args: effects (v args)) formals) ]; });
   originOf = (import ./policy-origin.nix).path;
   # the node a policy has in the tree, or null
@@ -36,6 +37,7 @@ let
   # an entry of a list, as the tree holds it
   placed = loose: v: map (e: if !loose && builtins.isAttrs e && e.__includeElement or false && !(e.payload ? at || e.payload ? data) then stand e else e) (elementIn loose v);
   conditional = import ./conditional.nix { inherit lib; };
+  callable = import ./callable.nix { inherit lib; };
   # over a part the condition itself says what it needs; a policy whose names are not all here waits, as any other does not fire
   # `loose`: written in content that is resolved by itself, where no policy fires. There a condition is a function of the scope as a
   # whole (core/asked.nix)
@@ -61,7 +63,7 @@ let
               builtins.head x.payload.fn
             else if x.__isPolicy or false then
               x.fn
-            else if lib.isFunction x then
+            else if callable.isFunction x then
               x
             else
               _: [ (policy.include x) ];
@@ -143,7 +145,7 @@ let
     else if v ? meta.guard && v ? meta.aspects then
       map (
         part:
-        if part.__includeElement or false || part.__isPolicy or false || lib.isFunction part then when v.meta.guard part else whenPart loose v.meta.guard part
+        if part.__includeElement or false || part.__isPolicy or false || callable.isFunction part then when v.meta.guard part else whenPart loose v.meta.guard part
       ) v.meta.aspects
     else if
       v._type or null == "if" && (v.content.__includeElement or false || v.content.__isPolicy or false)

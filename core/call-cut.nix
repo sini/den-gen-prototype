@@ -73,10 +73,12 @@ let
         successors = builtins.filter (to: builtins.any (s: enter s.cut to != [ ]) states) (itemAt item).successors;
       }) ways;
     };
+  # an aspect in such a list by its name: its content may hold functions
+  shown = r: if builtins.isList r then map shown r else if builtins.isAttrs r || lib.isFunction r then r.name or "<anon>" else r;
   # An exclude that nothing can be found by, at `where`. What was written in place has no name: as in Den nothing is excluded, and it is told.
   unfound = where: ref:
     if builtins.isAttrs ref || lib.isFunction ref then lib.warn "den: an exclude at ${where} names an aspect written in place${lib.optionalString (builtins.isString (ref.name or null)) ", `${ref.name}`"}: nothing can be found by it, and nothing is excluded; declare the aspect under den.aspects" [ ]
-    else [ "den: an exclude at ${where}: expected a policy or aspect reference, got ${builtins.toJSON ref}; it is not of type `aspect or function returning aspect'" ];
+    else [ "den: an exclude at ${where}: expected a policy or aspect reference, got ${builtins.toJSON (shown ref)}; it is not of type `aspect or function returning aspect'" ];
 in
 {
   inherit

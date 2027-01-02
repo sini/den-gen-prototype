@@ -82,6 +82,7 @@ let
         inherit lib gen facts;
         aspects = tree;
         factsOf = _: null;
+        declared = builtins.attrNames cnf.keySemantics;
       };
     in
     if builtins.all (n: tree ? ${n}) (builtins.attrNames parts.aspects) then

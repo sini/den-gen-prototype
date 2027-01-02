@@ -11,8 +11,7 @@
   aspectAt,
   positiveAt,
   sourceId,
-  # the systems whose policies are asked, and the policies every one of them has beside its kind's. They are asked by name:
-  # where the last of two requests is kept (`contested`, kernel.nix), a name decides which
+  # the systems whose policies are asked, and the policies every one of them has beside its kind's
   systems,
   systemPolicies,
   # name -> where the walk answers what is asked there (core/late.nix)
@@ -107,7 +106,7 @@ let
         support = { policy = x.name; content = x.content or false; item = d.index; inherit (d) index; inherit (x) origin fn; creator = x.id; };
         spots = x.spots or [ ];
       };
-      given = lib.concatMap (e: map (supported (e.x // { inherit (e) spots; })) e.effects) (if f.kind == "flake-system" then builtins.sort (a: b: a.x.name < b.x.name) settled.effects else settled.effects);
+      given = lib.concatMap (e: map (supported (e.x // { inherit (e) spots; })) e.effects) settled.effects;
       # Under a host the refusal is delivered to the host, beside what the others gave there. Elsewhere it stands in the policy's place.
       refused = map (why: { ctor = "deliver"; payload = { refusal = throw why; refusedHere = true; }; index = 0; support = { policy = "<refused>"; item = "refused"; }; }) settled.refused;
       original = given ++ (if f.context ? host || f.context ? home then refused else map throw settled.refused);

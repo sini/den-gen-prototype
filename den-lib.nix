@@ -14,6 +14,8 @@
 }:
 let
   den = config.den;
+  callable = import ./core/callable.nix { inherit lib; };
+  reserved = lib.genAttrs (den.reservedKeys or [ ]) (_: true);
 
   # Adapted from `denful/den@614dec5e` `nix/lib/strict.nix`.
   strict = {
@@ -617,9 +619,19 @@ let
           || k == "_"
         ) (builtins.attrNames attrs);
 
+      # An aspect stands at den.ful.<name>.<aspect>. The module system turns the definitions round with each aspect it goes through, and two
+      # of those stand above what the aspect says itself.
+      reservedType =
+        let
+          inherit (import ./core/reserved-keys.nix { inherit lib; merge = lib; root = 4; }) type;
+        in
+        type // { merge = loc: defs: type.merge loc (if lib.mod (lib.count (n: n == "provides") loc) 2 == 0 then lib.reverseList defs else defs); };
+
       mkTypeForKey =
         chain: key: sampleVals:
-        if (den.classes or { }) ? ${key} then
+        if reserved ? ${key} then
+          reservedType
+        else if (den.classes or { }) ? ${key} then
           nsClassModuleType
         else if (den.attributes or { }) ? ${key} then
           nsAttrType key
@@ -789,6 +801,7 @@ let
             directChildKeys = builtins.filter (
               k:
               !(builtins.elem k nsAspectStructuralKeys)
+              && !(reserved ? ${k})
               && !((den.classes or { }) ? ${k})
               && !((den.attributes or { }) ? ${k})
             ) (builtins.attrNames config);
@@ -870,8 +883,10 @@ let
             if builtins.length defs == 1 && lib.isFunction (builtins.head defs).value then
               named (chain ++ [ (lib.last loc) ]) (builtins.head defs).value
             else
-              sub.merge loc (
-                map (d: if lib.isFunction d.value then d // { value = { includes = [ d.value ]; }; } else d) defs
+              (if builtins.any (d: lib.isFunction d.value) defs then callable.call true (map (d: d.value) defs) { } else lib.id) (
+                sub.merge loc (
+                  map (d: if lib.isFunction d.value then d // { value = { includes = [ d.value ]; }; } else d) defs
+                )
               );
         };
 

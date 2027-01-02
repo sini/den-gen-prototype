@@ -20,8 +20,26 @@ M = {
     'delivery': ('kernel.nix', "readAt = node: if nodes ? ${node} then effects.readAt node else null;", "readAt = _: null;"),
     # nobody tells a policy that takes its whole context
     'whole': ('decide.nix', "whole = p.formals ? self ||", "whole = false; told = p.formals ? self ||"),
-    # a listing below adds nothing to the one request
-    'support': ('kernel.nix', "if missing == [ ] then d else d // {", "if true then d else d // {"),
+    # of several requests for one target Gen is given the first alone
+    'support': ('targets.nix', "s.sources)) supports);", "s.sources)) (lib.take 1 supports));"),
+    # who asks for a host from below it brings nothing to the host's own build
+    'below': ('kernel.nix', "realized = realizedBy askedFrom terminals;", "realized = realizedBy (_: [ ]) terminals;"),
+    # an entity that is asked for again is built again
+    'again': ('kernel.nix', "value = if s.isOwn then builtAt s.entity else", "value = if false then builtAt s.entity else"),
+    # what was merged into a builder or a `pkgs` is not told
+    'merged': ('kernel.nix', "if written x == written self then key else null", "key"),
+    # parts are not folded by their types: the first stands
+    'folded': ('targets.nix', "folded ([ \"flake\" ] ++ path)", "(_: (head own).value) (own ++ map (c: c // { inherit (head own) type; }) inside) #"),
+    # Gen's one delivery is not asked: who builds is given what the first place holds
+    'delivery-call': ('targets.nix', "in (gen.delivery.realize { } terminals", "in if true then terminal (head every).modules else (gen.delivery.realize { } terminals"),
+    # what a policy says more of an entity it hands over is not heard
+    'handed': ('kernel.nix', "known f.label (f.handed or [ ]);", "known f.label [ ];"),
+    # of two policies that say one field the first is heard
+    'disagree': ('handed.nix', "else if builtins.all (x: x.record.${n} == first) (lib.drop 1 by) then first", "else if true then first"),
+    # who takes the whole scope is applied at each place
+    'whole-scope': ('kernel.nix', "if d.whole then root.place else null", "if d.whole then of.place else null"),
+    # an output inside another is put into it
+    'inside': ('targets.nix', "above = path: lib.findFirst (p: at ? ${toJSON p}) null", "above = path: lib.findFirst (_: false) null"),
     # what is open above is unknown below
     # an exclude that names a policy, written in what a policy brings, is not read
     'names-policy': ('kernel.nix', "if ref.__isPolicy or false then elements.nodeOf ref else (callCut", "if ref.__isPolicy or false then null else (callCut"),
@@ -51,6 +69,19 @@ M = {
     'place-only': ('kernel.nix', "(placeOnly args.id)", "args.id"),
     # the host hears a user say again what it was given itself
     'said': ('effects.nix', "said = repeated && up != null", "said = false && up != null"),
+    # what is read beside an entity is not told whom it contains
+    'contained': ('kernel.nix', "relate (treesOf p) { ${slot} = p; }", "relate { } { ${slot} = p; }"),
+    # no cut is settled while a name is missing
+    'settled': ('decide.nix', "in if t.success then t.value else null;", "in null;"),
+    # whom one who asks for a name would take away is not asked
+    'would': ('decide.nix', "wouldCut = s: if !s.careful", "wouldCut = s: if true || !s.careful"),
+    # what a function of a user excludes is excluded at the host
+    'aimed': ('decide.nix', "cutsOf = s: filter (c: aimOf s c.policy == { }) (cutsSaid s);", "cutsOf = cutsSaid;"),
+    # who is unheard is taken to reach no giver, or every one
+    'reached': ('decide.nix', "filter (v: !reached && v.ctor", "filter (v: v.ctor"),
+    'supplied': ('decide.nix', "filter (v: !reached && v.ctor", "filter (v: false && v.ctor"),
+    # the closed place does not ask for itself
+    'closed-asks': ('decide.nix', "then at s.closing else at s;", "then at s else at s;"),
     # two things without a declaration are the same
     'missing': ('decide.nix', "at != null && is == at", "is == at"),
     # a copy of a policy does not say what it wraps
@@ -65,7 +96,7 @@ M = {
     'dropped': ('decide.nix', "refusals = dropped ++ map", "refusals = map"),
     # a name at the top of the tree is read as the key it also is
     'tree': ('kernel.nix', "if at.tree or false then", "if false then"),
-    'open': ('effects.nix', "doubt = row.doubt ++ up.doubtful;", "doubt = row.doubt;"),
+    'open': ('effects.nix', "doubt = row.doubt ++ up.doubtful ++", "doubt = row.doubt ++"),
 }
 if len(sys.argv) < 3 or sys.argv[2] not in M: print(' '.join(M)); sys.exit(0 if len(sys.argv) > 2 and sys.argv[2] == 'none' else 2)
 f, a, b = M[sys.argv[2]]; p = f'{sys.argv[1]}/{f}'; s = open(p).read()

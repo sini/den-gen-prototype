@@ -73,8 +73,8 @@ in
       null
     else
       prefix: defs:
-      (lib.evalModules {
+      (merge.evalModuleTree {
         inherit prefix;
-        modules = [ (moduleOf tree) ] ++ defs;
-      }).config;
+        specialArgs = { inherit lib; };
+      } ([ (moduleOf tree) ] ++ defs)).config;
 }

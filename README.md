@@ -32,15 +32,16 @@ another.
 
 ## Where it stands
 
-These are my own counts, read on 1 January 2027 on this core's code with the Gen pin in `flake.lock` (hub
-`4683344e`, gen-aspects `6a17c217`); nobody else has reproduced them.
+These are my own counts, with the Gen pin in `flake.lock` (hub `4683344e`, gen-aspects `6a17c217`). Nobody else has
+reproduced them, and nobody has given this version an independent reading.
 
-- **Den's own test suite:** 2,929 of 4,099 cells pass on Nix.
-- **Size:** about 15,000 lines over all code files of the core and its batteries. That is known to be too much.
-- **Cost:** a fleet with hosts placed by policies costs more than with Den today, and the cost grows faster than
-  linearly. Repairing that is next.
-- **A real configuration:** a standalone home and one NixOS host gave Den's result except for list order, after small
-  workarounds.
+- **Den's own test suite:** 2,963 of 4,099 cells pass on Nix, read on 2 January 2027 on this core's code. The code here
+  is four small commits after that count.
+- **Size:** about 15,700 lines over all code files of the core and its batteries. That is known to be too much.
+- **Cost:** with hosts placed by policies, the cost still grows with the number of hosts. A repair is built and being
+  merged.
+- **Two real configurations:** a standalone home, exactly as published, and one NixOS host, with small workarounds,
+  give Den's result except for list order.
 
 **Known faults and limits:**
 
@@ -48,8 +49,9 @@ These are my own counts, read on 1 January 2027 on this core's code with the Gen
   list. Differences kept on purpose are in `harness/accepted.json` and `harness/membership/surface.json`.
 - Some unsupported forms are refused by name, mostly excludes on a role, a user or an aspect written in place.
 - A cell that reads another value than Den's, with no error, is possible and some are known.
-- `examples.entry` does not evaluate (`step12.bracketNamespace`: a namespace class value reads back as `deferredModule` `imports` rather than the written attrset).
-- In `harness/policies`, two witness cells and two application counts read wrong.
+- `examples.entry` does not evaluate: a class written in a namespace reads back wrapped.
+- A class that an aspect declares for itself is not known, and nothing says so.
+- An exclude that names the result of a call takes nothing, and nothing says so.
 - List order is not promised; contents are.
 - `meta.handleWith` is removed and refused by name.
 - The earlier core (`core/den-core.nix`) labels definitions `den:<class>@<path>`, and a functor of a functor passes
