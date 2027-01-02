@@ -109,21 +109,30 @@ for that core only.
 
 ## How to run
 
-### Quick: the example (no build)
+### Quick: one host on this core (no build)
 
 ```sh
 git clone https://github.com/sini/den-gen-prototype && cd den-gen-prototype
-nix --extra-experimental-features 'nix-command flakes' eval .#examples.igloo.summary --json
+nix --extra-experimental-features 'nix-command flakes' eval --raw \
+  ./examples/minimal-flake#nixosConfigurations.igloo.config.system.build.toplevel.drvPath
 ```
 
-This evaluates one host and one member through the earlier core (`core/den-core.nix`) to a real NixOS system. It
-prints the host's values and their definition labels.
+This evaluates one host with one user through `core/kernel.nix` to a real NixOS system, and prints its derivation.
 
 - It builds nothing.
 - It needs no credentials, no extra substituters and no change to the lock.
-- Tested with Nix 2.36.0. An independent anonymous cold test ran it with Nix 2.35.6. No minimum version is promised.
+- No minimum Nix version is promised.
 
-Other quick reads (these assume flakes are enabled):
+### The earlier core
+
+These read the earlier, smaller prototype core (`core/den-core.nix`), kept for history (flakes enabled):
+
+```sh
+# one host and one member: the host's values and their definition labels
+nix eval .#examples.igloo.summary --json
+```
+
+Tested with Nix 2.36.0. An independent anonymous cold test ran it with Nix 2.35.6.
 
 ```sh
 # the same fleet on the labels-k4 variant (Den today's label spelling)
@@ -131,12 +140,6 @@ nix eval .#examples.igloo-labels-k4.summary --json
 
 # one cell
 nix eval --json '.#cells.sites."den-core-isDen-functor"'
-```
-
-An example flake on `core/kernel.nix` (one host, one user):
-
-```sh
-nix eval --raw ./examples/minimal-flake#nixosConfigurations.igloo.config.system.build.toplevel.drvPath
 ```
 
 ### Optional: the progress report (may compile two Nix implementations)
